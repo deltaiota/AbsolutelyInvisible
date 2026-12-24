@@ -180,6 +180,96 @@
           }
         }
       }
+    },
+    "This Control Center format is not supported. No changes were made.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不支持当前控制中心的数据格式，未进行更改。"
+          }
+        }
+      }
+    },
+    "The recovery file is damaged. Check your menu bar settings before continuing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复文件损坏。请先检查菜单栏设置。"
+          }
+        }
+      }
+    },
+    "Another copy is managing the menu bar. Quit it and refresh.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一份绝对隐身正在管理菜单栏。请退出后刷新。"
+          }
+        }
+      }
+    },
+    "Opening %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在打开%@…"
+          }
+        }
+      }
+    },
+    "This item cannot be managed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法管理此项目。"
+          }
+        }
+      }
+    },
+    "Icon shown. Click it in the menu bar.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已临时显示图标，请在菜单栏中点按。"
+          }
+        }
+      }
+    },
+    "Show Temporarily": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "临时显示"
+          }
+        }
+      }
+    },
+    "Unpin": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消固定"
+          }
+        }
+      }
+    },
+    "Pin Visible": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "固定显示"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

@@ -12,8 +12,13 @@ extension KeyboardShortcuts.Name {
 @Observable
 final class Model {
     private(set) var items: [BarItem] = []
-    private(set) var authorized = false
-    var error: String?
+    private(set) var state: EngineState = .preparing
+    var authorized: Bool { state == .ready }
+    var needsAccess: Bool { state == .permissionRequired }
+    var error: String? { state.message ?? interactionError }
+    var interactionError: String?
+    var suspended: Set<String> { snapshot.released.subtracting(resuming) }
+    private var resuming: Set<String> = []
     var shortcutEnabled = Defaults[.globalSearch] {
         didSet {
             Defaults[.globalSearch] = shortcutEnabled
@@ -36,42 +41,64 @@ final class Model {
         try? JSONDecoder().decode(Layout.self, from: $0)
     } ?? Layout()
     var sections: [BarSection] { layout.sections }
-
+    private var presentation = Presentation()
+    private var undo: (layout: Layout, id: String)?
+    var canUndoMove: Bool { undo != nil }
     private let engine = Visibility()
-    private let access = MenuAccess()
+    let access = MenuAccess()
     private var snapshot = Snapshot(states: [:], owned: [])
     private var recovered = false
-    private var syncing = false
-    private var pending = false
     private var stopping = false
+    private var needsRead = false
+    private var pending = false
+    private var worker: Task<Void, Never>?
     private var revealing: String?
-    private var interaction: Task<Void, Never>?
-    private var transient: Set<String> = []
-    private var baseline = false
+    var interaction: Task<Void, Never>?
     private var watcher: NSKeyValueObservation?
     private var scheduledRefresh: Task<Void, Never>?
+    private var expiry: Task<Void, Never>?
+    private var deadline: ContinuousClock.Instant?
+    private var applications: [String: NSRunningApplication] = [:]
+    private var inspectorCount = 0
 
     func start() {
         access.onChange = { [weak self] in self?.rebuild() }
-        refresh()
-        // Launch notifications omit some accessory-only applications. Observe the list itself.
+        requestRead()
         watcher = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
             Task { @MainActor in self?.scheduleRefresh() }
         }
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(refresh), name: NSWorkspace.didWakeNotification, object: nil
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(
+            self,
+            selector: #selector(requestRead),
+            name: NSWorkspace.didWakeNotification,
+            object: nil
         )
+        center.addObserver(
+            self,
+            selector: #selector(deactivated(_:)),
+            name: NSWorkspace.didDeactivateApplicationNotification,
+            object: nil
+        )
+    }
+
+    @objc private func deactivated(_ notification: Notification) {
+        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        if app?.bundleIdentifier == "com.apple.systempreferences" { requestRead() }
     }
 
     func stop() throws {
         stopping = true
         interaction?.cancel()
+        revealing = nil
         do {
             try engine.restore()
             watcher?.invalidate()
             scheduledRefresh?.cancel()
+            expiry?.cancel()
         } catch {
             stopping = false
+            requestRead()
             throw error
         }
     }
@@ -85,21 +112,33 @@ final class Model {
         panel.message = String(localized: "Select Control Center’s Preferences folder to manage menu bar items.")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        guard panel.runModal() == .OK else { return }
-        guard panel.url?.standardizedFileURL.path == folder.standardizedFileURL.path else {
-            error = panel.message
-            return
-        }
+        guard panel.runModal() == .OK,
+              panel.url?.standardizedFileURL.path == folder.standardizedFileURL.path else { return }
         refresh()
     }
+}
 
+extension Model {
     func members(_ section: BarSection) -> [BarItem] { items.filter { $0.sectionID == section.id } }
-
     func arrangedItems() -> [BarItem] { layout.arranged(items) }
+    func expanded(_ section: BarSection) -> Bool { presentation.expanded(section) }
 
     func move(_ id: String, to destination: UUID?, before anchor: String? = nil) {
+        let old = layout
         guard authorized, layout.move(id, to: destination, before: anchor, in: arrangedItems()) else { return }
-        transient.remove(id)
+        undo = (old, id)
+        if old.assignments[id] != layout.assignments[id] || old.pinned.contains(id) != layout.pinned.contains(id) {
+            presentation.reset(id)
+            resume([id])
+        }
+        update()
+    }
+
+    func undoMove() {
+        guard let undo else { return }
+        self.undo = nil
+        layout = undo.layout
+        presentation.reset(undo.id)
         update()
     }
 
@@ -108,160 +147,206 @@ final class Model {
     }
 
     func automate(_ item: BarItem) {
+        undo = nil
         layout.assignments[item.id] = nil
         layout.pinned.remove(item.id)
+        presentation.reset(item.id)
+        resume([item.id])
         update()
     }
 
+    func togglePin(_ item: BarItem) {
+        undo = (layout, item.id)
+        // Preserve a previous manual assignment so unpinning restores it.
+        layout.pinned.formSymmetricDifference([item.id])
+        resume([item.id])
+        presentation.reset(item.id)
+        update()
+    }
+
+    func isPinned(_ item: BarItem) -> Bool { layout.pinned.contains(item.id) }
+
     func toggle(_ section: BarSection) {
-        var next = section
-        next.collapsed.toggle()
-        save(next)
+        let group = members(section)
+        presentation.toggle(section, members: group)
+        resume(group.map(\.id))
+        scheduleExpiry()
+        reconcile()
     }
 
     func save(_ section: BarSection) {
+        undo = nil
         if let index = sections.firstIndex(where: { $0.id == section.id }) {
+            let old = sections[index]
+            if old.policy != section.policy || old.duration != section.duration {
+                let group = members(old)
+                presentation.changed(section, members: group)
+                resume(group.map(\.id))
+            }
             layout.sections[index] = section
         } else {
             layout.sections.append(section)
         }
-        transient.subtract(members(section).map(\.id))
         update()
     }
 
     func remove(_ section: BarSection) {
+        undo = nil
+        presentation.changed(section, members: members(section))
         layout.remove(section)
         update()
     }
 
+    private func resume(_ ids: [String]) {
+        resuming.formUnion(snapshot.released.intersection(ids))
+    }
+
     private func update() {
         Defaults[.layout] = try? JSONEncoder().encode(layout)
+        for item in items where item.sectionID != layout.section(for: item.id, name: item.name) {
+            presentation.reset(item.id)
+        }
         rebuild()
-        synchronize()
+        reconcile()
+    }
+}
+
+extension Model {
+    func beginInspecting() {
+        inspectorCount += 1
+        refresh()
+    }
+
+    func endInspecting() {
+        inspectorCount -= 1
+        if inspectorCount == 0 { access.stopDiscovery() }
     }
 
     private func scheduleRefresh() {
+        // With no rules, overrides or visible UI, app launches cannot affect our layout.
+        guard inspectorCount > 0 || !snapshot.owned.isEmpty || !layout.assignments.isEmpty ||
+            sections.contains(where: { !$0.rule.isEmpty }) else { return }
         scheduledRefresh?.cancel()
         scheduledRefresh = Task {
-            try? await Task.sleep(for: .milliseconds(650))
-            if !Task.isCancelled { refresh() }
+            try? await Task.sleep(for: .milliseconds(650), tolerance: .milliseconds(150))
+            if !Task.isCancelled { requestRead() }
         }
     }
 
-    @objc func refresh() {
-        guard !stopping else { return }
-        guard !syncing else {
-            scheduleRefresh()
-            return
+    func refresh() {
+        interactionError = nil
+        requestRead()
+    }
+
+    @objc private func requestRead() {
+        needsRead = true
+        reconcile()
+    }
+
+    func requiresTracking(_ item: BarItem) -> Bool {
+        guard let section = sections.first(where: { $0.id == item.sectionID }) else { return false }
+        return !item.visible || section.policy == .temporarily
+    }
+
+    private func catalog() {
+        var running: [String: NSRunningApplication] = [:]
+        for app in NSWorkspace.shared.runningApplications {
+            guard !app.isTerminated, let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier,
+                  !id.hasPrefix("com.apple."), running[id] == nil else { continue }
+            running[id] = app
         }
-        syncing = true
-        Task {
-            do {
-                snapshot = try await engine.read(recover: !recovered)
-                recovered = true
-                authorized = true
-                error = nil
-            } catch { report(error) }
-            rebuild()
-            syncing = false
-            synchronize()
+        applications = running
+        if inspectorCount > 0, AXIsProcessTrusted() {
+            access.discover(running.filter { snapshot.states[$0.key] == nil })
         }
     }
 
     private func rebuild() {
-        let discovered = AXIsProcessTrusted() ? access.discover() : []
-        let previous = Set(items.map(\.id))
-        var seen = Set<String>()
+        let previous = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         var updated: [BarItem] = []
-        for app in NSWorkspace.shared.runningApplications {
-            guard !app.isTerminated, let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier,
-                  !id.hasPrefix("com.apple."), seen.insert(id).inserted else { continue }
+        var live: [String: Int32] = [:]
+        for (id, app) in applications {
             let managed = snapshot.owned.contains(id) || snapshot.states[id] == true
-            guard managed || (snapshot.states[id] == nil && discovered.contains(id)) else { continue }
+            guard managed || (snapshot.states[id] == nil && access.cachedIDs.contains(id)) else { continue }
             let name = app.localizedName ?? id
-            let sectionID = layout.section(for: id, name: name)
-            if baseline, !previous.contains(id), sections.contains(where: { $0.id == sectionID && $0.transient }) {
-                transient.insert(id)
-            }
+            live[id] = app.processIdentifier
             updated.append(BarItem(
-                id: id,
-                name: name,
-                icon: app.icon,
-                manageable: managed && authorized,
-                visible: snapshot.states[id] ?? true,
-                sectionID: sectionID
+                id: id, name: name, icon: previous[id]?.icon ?? (inspectorCount == 0 ? nil : app.icon),
+                manageable: managed, visible: snapshot.states[id] ?? true,
+                sectionID: layout.section(for: id, name: name)
             ))
         }
-        items = updated.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        transient.formIntersection(items.map(\.id))
-        if authorized { baseline = true }
+        updated.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        if items != updated { items = updated }
+        if authorized {
+            presentation.observe(live, items: updated, sections: sections)
+            scheduleExpiry()
+        }
     }
 
-    private func synchronize() {
-        guard !stopping, authorized else { return }
+    private func scheduleExpiry() {
+        let next = presentation.nextExpiry
+        guard next != deadline else { return }
+        expiry?.cancel()
+        deadline = next
+        guard let next else { return }
+        expiry = Task {
+            do {
+                try await Task.sleep(until: next, tolerance: .milliseconds(100), clock: .continuous)
+            } catch { return }
+            presentation.expire(at: .now)
+            scheduleExpiry()
+            reconcile()
+        }
+    }
+
+    private func accept(_ result: Snapshot) {
+        snapshot = result
+        resuming.formIntersection(result.released)
+        state = .ready
+    }
+
+    private func reconcile() {
+        guard !stopping else { return }
         pending = true
-        guard !syncing else { return }
-        syncing = true
-        Task {
-            defer { syncing = false }
+        guard worker == nil else { return }
+        worker = Task {
+            defer { worker = nil }
             while pending, !stopping {
                 pending = false
-                let off = layout.hidden(items, revealing: revealing).subtracting(transient)
-                var changes: [String: Bool] = [:]
-                for id in snapshot.owned.subtracting(off) { changes[id] = true }
-                for id in off where snapshot.states[id] == true { changes[id] = false }
-                guard !changes.isEmpty else { continue }
                 do {
-                    snapshot = try await engine.apply(changes)
+                    if needsRead {
+                        needsRead = false
+                        try await accept(engine.read(recover: !recovered))
+                        recovered = true
+                        catalog()
+                        rebuild()
+                    }
+                    guard !stopping, authorized else { continue }
+                    let changes = changesToApply()
+                    guard !changes.isEmpty else { continue }
+                    try await accept(engine.apply(changes))
                     rebuild()
                 } catch {
-                    report(error)
-                    break
+                    state = EngineState(error)
+                    if inspectorCount > 0 { catalog(); rebuild() }
                 }
             }
         }
     }
 
-    private func report(_ failure: Error) {
-        authorized = false
-        if case SwitchStore.StoreError.missingAccess = failure {
-            error = String(localized: "Control Center access is required.")
-        } else {
-            error = String(localized: "Menu bar changes paused. Refresh to check access and retry.")
-        }
+    private func changesToApply() -> [String: Bool] {
+        let off = presentation.hidden(items, sections: sections, revealing: revealing, suspended: suspended)
+        var changes: [String: Bool] = [:]
+        for id in snapshot.owned.subtracting(off) where snapshot.states[id] == false { changes[id] = true }
+        for id in resuming where snapshot.states[id] == true { changes[id] = true }
+        for id in off where snapshot.states[id] == true { changes[id] = false }
+        return changes
     }
 
-    func open(_ item: BarItem) {
-        guard AXIsProcessTrusted() else {
-            let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
-            error = String(localized: "Allow Accessibility in System Settings to open menus.")
-            return
-        }
-        interaction?.cancel()
-        error = nil
-        revealing = item.id
-        synchronize()
-        interaction = Task {
-            defer {
-                if !Task.isCancelled {
-                    revealing = nil
-                    synchronize()
-                }
-            }
-            do {
-                while syncing { try await Task.sleep(for: .milliseconds(5)) }
-                try Task.checkCancellation()
-                guard snapshot.states[item.id] != false else { return }
-                try await access.press(item.id)
-                try await Task.sleep(for: .milliseconds(550))
-                while await access.interacting(item.id) {
-                    try await Task.sleep(for: .milliseconds(200))
-                }
-                try await Task.sleep(for: .milliseconds(300))
-            } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
-            }
-        }
+    func reveal(_ id: String?) async {
+        revealing = id
+        reconcile()
+        await worker?.value
     }
 }

@@ -83,7 +83,7 @@ struct ItemStrip: View {
                         x: CGFloat(slot % columns + (last ? 1 : 0)) * size - 1.5,
                         y: CGFloat(slot / columns) * size + 8
                     )
-            } else if items.isEmpty {
+            } else if items.isEmpty, drag.active != nil, acceptsDrops {
                 Text(settingsText("Drop icons here"))
                     .font(.callout)
                     .foregroundStyle(.tertiary)
@@ -108,12 +108,21 @@ struct ItemStrip: View {
     private func cell(_ item: BarItem) -> some View {
         let matches = query.isEmpty || item.name.localizedStandardContains(query) || item.id
             .localizedStandardContains(query)
+        let suspended = model.suspended.contains(item.id)
         return Button { model.open(item) } label: {
             StripIcon(item: item)
                 .frame(width: 42, height: 42)
                 .background {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill(hovered == item.id ? Color.primary.opacity(0.08) : .clear)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if suspended {
+                        Image(systemSymbol: .exclamationmarkTriangleFill)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.yellow)
+                            .shadow(color: .black.opacity(0.3), radius: 1)
+                    }
                 }
                 .contentShape(Rectangle())
         }
@@ -122,7 +131,8 @@ struct ItemStrip: View {
         .opacity(matches ? 1 : 0.25)
         .onHover { inside in hovered = inside ? item.id : nil }
         .accessibilityLabel(item.name)
-        .help(item.name)
+        .accessibilityHint(suspended ? settingsText("Changed Externally") : "")
+        .help(suspended ? "\(item.name) — \(settingsText("Changed Externally"))" : item.name)
         .contextMenu {
             Button(settingsText("Open Menu")) { model.open(item) }
             if item.manageable {

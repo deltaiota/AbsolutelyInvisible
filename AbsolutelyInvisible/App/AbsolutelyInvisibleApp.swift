@@ -47,7 +47,6 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     }
 
     @objc private func settings() {
-        model.refresh()
         SettingsController.shared.show(model)
     }
 
@@ -65,7 +64,7 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
             for section in model.sections {
                 let item = add(section.name, #selector(toggle(_:)))
                 item.representedObject = section.id
-                item.state = section.collapsed ? .off : .on
+                item.state = model.expanded(section) ? .on : .off
             }
         }
         menu.addItem(.separator())
@@ -74,6 +73,10 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
         let hotKey = add(caption, #selector(toggleShortcut))
         hotKey.state = model.shortcutEnabled ? .on : .off
         add(String(localized: "Settings…"), #selector(settings)).keyEquivalent = ","
+        #if !DEBUG
+            let update = add(AppUpdates.title, #selector(checkForUpdates))
+            if !AppUpdates.canCheck { update.action = nil }
+        #endif
         menu.addItem(.separator())
         menu.addItem(
             withTitle: String(localized: "Quit Absolutely Invisible"),
@@ -89,8 +92,16 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
         model.toggle(section)
     }
 
+    @objc private func checkForUpdates() {
+        AppUpdates.check()
+    }
+
     @objc private func toggleShortcut() {
         model.shortcutEnabled.toggle()
+    }
+
+    func applicationDidChangeScreenParameters(_: Notification) {
+        model.refresh()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

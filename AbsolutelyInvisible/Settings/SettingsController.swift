@@ -13,6 +13,7 @@ final class SettingsController {
     private init() {}
 
     func show(_ model: Model) {
+        if window == nil { model.beginInspecting() } else { model.refresh() }
         let window = window ?? makeWindow(model)
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
@@ -37,6 +38,7 @@ final class SettingsController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if let token = self.closeObserver { NotificationCenter.default.removeObserver(token) }
+                model.endInspecting()
                 self.closeObserver = nil
                 self.window = nil
             }
