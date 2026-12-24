@@ -1,5 +1,5 @@
 {
-  "originHash" : "a6ad927b9859444aa0de67ea209d9f8522d1dfc336ed3100a9d2090ba82ad631",
+  "originHash" : "897854c7e6f847594fbf52c899fe4579fe8f6f4f2c8bdceead090e1a0e4349e3",
   "pins" : [
     {
       "identity" : "defaults",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "00a7465a0668a87fa159e779b9d80f1f9652357e",
         "version" : "9.0.9"
+      }
+    },
+    {
+      "identity" : "fuse-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/krisk/fuse-swift.git",
+      "state" : {
+        "revision" : "26ba868691b2d8b7bf2b1322951eb591be70ccca",
+        "version" : "1.4.0"
       }
     },
     {
@@ -43,7 +52,7 @@
       "location" : "https://github.com/KrLite/Luminare.git",
       "state" : {
         "branch" : "local",
-        "revision" : "a88443c750ef70d9e1bb34e28136e1720316a681"
+        "revision" : "a657221e478d79d0164b59409214415a626d192d"
       }
     },
     {
@@ -53,6 +62,15 @@
       "state" : {
         "revision" : "e01b3d4f861412f8dcee8d93c417d2c2b0cdfd77",
         "version" : "7.0.0"
+      }
+    },
+    {
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "7653e0fd5fedeac1951de8059ca891396f8b808c",
+        "version" : "2.11.1"
       }
     },
     {

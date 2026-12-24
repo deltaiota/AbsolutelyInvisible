@@ -17,6 +17,9 @@ settings:
     SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
     SWIFT_VERSION: "6.0"
 packages:
+  Fuse:
+    url: https://github.com/krisk/fuse-swift.git
+    from: 1.4.0
   Defaults:
     url: https://github.com/sindresorhus/Defaults
     from: 9.0.9
@@ -26,6 +29,9 @@ packages:
   SFSafeSymbols:
     url: https://github.com/SFSafeSymbols/SFSafeSymbols
     from: 7.0.0
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.11.1
   TranslateKit:
     url: https://github.com/FlineDev/TranslateKit
     from: 1.3.0
@@ -57,13 +63,35 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: d.iota.AbsolutelyInvisible
         PRODUCT_MODULE_NAME: AbsolutelyInvisible
         PRODUCT_NAME: Absolutely Invisible
+      configs:
+        Release:
+          INFOPLIST_FILE: Config/Updates.plist
     dependencies:
+      - package: Fuse
       - package: Defaults
       - package: LaunchAtLogin
       - package: SFSafeSymbols
+      - package: Sparkle
       - package: TranslateKit
       - package: Luminare
       - package: KeyboardShortcuts
+  AbsolutelyInvisibleTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests
+      - path: AbsolutelyInvisible/App/Sections.swift
+      - path: AbsolutelyInvisible/App/Presentation.swift
+      - path: AbsolutelyInvisible/Search/SearchIndex.swift
+      - path: AbsolutelyInvisible/Engine/SwitchStore.swift
+      - path: AbsolutelyInvisible/Engine/ControlCenterPreferences.swift
+      - path: AbsolutelyInvisible/App/Visibility.swift
+    dependencies:
+      - package: Fuse
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: d.iota.AbsolutelyInvisibleTests
 schemes:
   AbsolutelyInvisible:
     build:
@@ -71,3 +99,6 @@ schemes:
         AbsolutelyInvisible: all
     run:
       config: Debug
+    test:
+      targets:
+        - AbsolutelyInvisibleTests
