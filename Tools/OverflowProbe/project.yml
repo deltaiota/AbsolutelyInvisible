@@ -1,0 +1,26 @@
+name: OverflowProbe
+options:
+  deploymentTarget:
+    macOS: "27.0"
+targets:
+  OverflowProbe:
+    type: application
+    platform: macOS
+    sources:
+      - OverflowProbe.swift
+      - Trial.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: d.iota.OverflowProbe
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_DEBUG_DYLIB: NO
+        SWIFT_VERSION: "6.0"
+schemes:
+  OverflowProbe:
+    build:
+      targets:
+        OverflowProbe: all
+    run:
+      config: Debug
