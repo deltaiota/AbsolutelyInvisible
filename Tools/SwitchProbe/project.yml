@@ -1,0 +1,41 @@
+name: SwitchProbe
+options:
+  deploymentTarget:
+    macOS: "27.0"
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_LSUIElement: YES
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_DEBUG_DYLIB: NO
+    SWIFT_VERSION: "6.0"
+targetTemplates:
+  Marker:
+    type: application
+    platform: macOS
+    sources:
+      - Marker.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: d.iota.${target_name}
+targets:
+  SwitchProbeA:
+    templates: [Marker]
+  SwitchProbeB:
+    templates: [Marker]
+  SwitchProbe:
+    type: application
+    platform: macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: d.iota.SwitchProbe
+    sources:
+      - Switches.swift
+      - Benchmark.swift
+schemes:
+  SwitchProbe:
+    build:
+      targets:
+        SwitchProbe: all
+        SwitchProbeA: all
+        SwitchProbeB: all
