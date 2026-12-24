@@ -1,0 +1,235 @@
+import Foundation
+import XCTest
+
+final class StoreTests: XCTestCase {
+    func testSecondWriterCannotUseSameJournalDirectory() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true])
+        let first = try makeStore(directory: directory, preferences: preferences)
+
+        XCTAssertThrowsError(try makeStore(directory: directory, preferences: preferences)) { error in
+            guard case SwitchStore.StoreError.writerBusy = error else {
+                return XCTFail("Expected writerBusy, got \(error)")
+            }
+        }
+        withExtendedLifetime(first) {}
+    }
+
+    func testExternalOverrideReleasesOnlyReclaimedIdentifier() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true, "example.two": true])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        _ = try store.apply(["example.one": false, "example.two": false])
+
+        preferences.set(["example.one": true, "example.two": false])
+        let state = try store.snapshot(recover: false)
+
+        XCTAssertEqual(state.released, ["example.one"])
+        XCTAssertEqual(state.owned, ["example.two"])
+        XCTAssertEqual(state.states, ["example.one": true, "example.two": false])
+    }
+
+    func testExternalReleasePersistsAcrossStoreReopen() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true])
+
+        do {
+            let store = try makeStore(directory: directory, preferences: preferences)
+            _ = try store.apply(["example.one": false])
+            preferences.set(["example.one": true])
+            XCTAssertEqual(try store.snapshot(recover: false).released, ["example.one"])
+        }
+
+        let reopened = try makeStore(directory: directory, preferences: preferences)
+        let state = try reopened.snapshot(recover: false)
+        XCTAssertEqual(state.released, ["example.one"])
+        XCTAssertTrue(state.owned.isEmpty)
+    }
+
+    func testRecoveryRestoresUnaffectedEntryWhileReleasingExternalOverride() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true, "example.two": true])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        _ = try store.apply(["example.one": false, "example.two": false])
+
+        preferences.set(["example.one": true, "example.two": false])
+        let state = try store.snapshot(recover: true)
+
+        XCTAssertEqual(state.released, ["example.one"])
+        XCTAssertTrue(state.owned.isEmpty)
+        XCTAssertEqual(state.states, ["example.one": true, "example.two": true])
+    }
+
+    func testMissingOverrideRemainsOwnedUntilApplicationReturns() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true, "example.two": true])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        _ = try store.apply(["example.one": false, "example.two": false])
+
+        preferences.set(["example.two": false])
+        let missing = try store.snapshot(recover: true)
+        XCTAssertEqual(missing.states, ["example.two": true])
+        XCTAssertEqual(missing.owned, ["example.one"])
+        XCTAssertTrue(missing.released.isEmpty)
+
+        preferences.set(["example.one": false, "example.two": true])
+        let returned = try store.snapshot(recover: true)
+        XCTAssertEqual(returned.states, ["example.one": true, "example.two": true])
+        XCTAssertTrue(returned.owned.isEmpty)
+        XCTAssertTrue(returned.released.isEmpty)
+    }
+
+    func testWriteCompletedBeforeInterruptionBecomesOwnedOnNextOpen() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true])
+        preferences.fault = .afterWrite
+
+        do {
+            let store = try makeStore(directory: directory, preferences: preferences)
+            XCTAssertThrowsError(try store.apply(["example.one": false])) { error in
+                guard case SwitchStore.StoreError.concurrentChange = error else {
+                    return XCTFail("Expected concurrentChange, got \(error)")
+                }
+            }
+        }
+
+        preferences.fault = nil
+        let reopened = try makeStore(directory: directory, preferences: preferences)
+        let recoveredTransaction = try reopened.snapshot(recover: false)
+        XCTAssertEqual(recoveredTransaction.states, ["example.one": false])
+        XCTAssertEqual(recoveredTransaction.owned, ["example.one"])
+
+        let restored = try reopened.snapshot(recover: true)
+        XCTAssertEqual(restored.states, ["example.one": true])
+        XCTAssertTrue(restored.owned.isEmpty)
+    }
+
+    func testInterruptedRestoreIsRecognizedWithoutFalseExternalRelease() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        _ = try store.apply(["example.one": false])
+        preferences.fault = .afterWrite
+
+        let state = try store.snapshot(recover: true)
+
+        XCTAssertEqual(state.states, ["example.one": true])
+        XCTAssertTrue(state.owned.isEmpty)
+        XCTAssertTrue(state.released.isEmpty)
+    }
+
+    func testWriteAbandonedBeforeMutationDoesNotCreateOwnership() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true])
+        preferences.fault = .beforeWrite
+
+        do {
+            let store = try makeStore(directory: directory, preferences: preferences)
+            XCTAssertThrowsError(try store.apply(["example.one": false]))
+        }
+
+        preferences.fault = nil
+        let reopened = try makeStore(directory: directory, preferences: preferences)
+        let state = try reopened.snapshot(recover: false)
+        XCTAssertEqual(state.states, ["example.one": true])
+        XCTAssertTrue(state.owned.isEmpty)
+        XCTAssertTrue(state.released.isEmpty)
+    }
+
+    func testMissingRequestedIdentifierDoesNotBlockIndependentChange() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.present": true])
+        let store = try makeStore(directory: directory, preferences: preferences)
+
+        let state = try store.apply(["example.missing": false, "example.present": false])
+
+        XCTAssertEqual(state.states, ["example.present": false])
+        XCTAssertEqual(state.owned, ["example.present"])
+    }
+
+    func testExplicitActionReclaimsAnExternallyReleasedIdentifier() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        _ = try store.apply(["example.one": false])
+        preferences.set(["example.one": true])
+
+        let state = try store.apply(["example.one": false])
+
+        XCTAssertTrue(state.released.isEmpty)
+        XCTAssertEqual(state.owned, ["example.one"])
+        XCTAssertEqual(state.states, ["example.one": false])
+    }
+
+    private func temporaryDirectory() -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("AbsolutelyInvisible.StoreTests.\(UUID().uuidString)", isDirectory: true)
+    }
+
+    private func makeStore(directory: URL, preferences: MemoryPreferences) throws -> SwitchStore {
+        try SwitchStore(
+            directory: directory,
+            read: { preferences.read() },
+            replace: { expected, replacement in try preferences.replace(expected, with: replacement) }
+        )
+    }
+}
+
+private final class MemoryPreferences: @unchecked Sendable {
+    enum Fault {
+        case beforeWrite
+        case afterWrite
+    }
+
+    private let lock = NSLock()
+    private var data: Data
+    var fault: Fault?
+
+    init(_ values: [String: Bool]) {
+        self.data = Self.encode(values)
+    }
+
+    func read() -> Data {
+        lock.lock()
+        defer { lock.unlock() }
+        return data
+    }
+
+    func set(_ values: [String: Bool]) {
+        lock.lock()
+        data = Self.encode(values)
+        lock.unlock()
+    }
+
+    func replace(_ expected: Data, with replacement: Data) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard data == expected else { throw SwitchStore.StoreError.concurrentChange }
+        if fault == .beforeWrite { throw SwitchStore.StoreError.concurrentChange }
+        data = replacement
+        if fault == .afterWrite { throw SwitchStore.StoreError.concurrentChange }
+    }
+
+    private static func encode(_ values: [String: Bool]) -> Data {
+        var contents: [Any] = []
+        for (identifier, value) in values.sorted(by: { $0.key < $1.key }) {
+            contents.append(["bundle": ["_0": identifier]])
+            contents.append(["isAllowed": value])
+        }
+        do {
+            return try PropertyListSerialization.data(fromPropertyList: contents, format: .binary, options: 0)
+        } catch {
+            preconditionFailure("Invalid preference fixture: \(error)")
+        }
+    }
+}

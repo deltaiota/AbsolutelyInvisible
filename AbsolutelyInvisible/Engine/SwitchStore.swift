@@ -11,40 +11,52 @@ final class SwitchStore: @unchecked Sendable {
         case concurrentChange
         case rejected
         case forbiddenIdentifier
-        case missingApplication
-        case recoveryRequired
+        case writerBusy
         case corruptJournal
     }
 
-    private let domain = "group.com.apple.controlcenter" as CFString
-    private let key = "trackedApplications" as CFString
-    private let container =
-        (NSHomeDirectory() + "/Library/Group Containers/group.com.apple.controlcenter") as CFString
-    private let user = kCFPreferencesCurrentUser
-    private let host = kCFPreferencesAnyHost
+    struct State: Sendable {
+        var states: [String: Bool]
+        var owned: Set<String>
+        var released: Set<String>
+    }
 
-    private typealias Read = @convention(c) (CFString, CFString, CFString, CFString, CFString)
-        -> Unmanaged<CFPropertyList>?
-    private typealias Write = @convention(c) (CFString, CFPropertyList, CFString, CFString, CFString, CFString)
-        -> Void
-    private typealias Flush = @convention(c) (CFString, CFString, CFString, CFString) -> DarwinBoolean
-
-    private struct Override: Codable {
+    private struct Override: Codable, Equatable {
         let bundleID: String
         let original: Bool
         let applied: Bool
     }
 
-    private struct Pending: Codable {
+    private struct Pending: Codable, Equatable {
         let bundleID: String
         let original: Bool
         let before: Bool
         let after: Bool
     }
 
-    private struct Journal: Codable {
+    private struct Journal: Codable, Equatable {
         var overrides: [Override]
         var pending: [Pending]
+        var released: [String]
+
+        init(overrides: [Override], pending: [Pending], released: [String] = []) {
+            self.overrides = overrides
+            self.pending = pending
+            self.released = released
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            self.overrides = try values.decode([Override].self, forKey: .overrides)
+            self.pending = try values.decode([Pending].self, forKey: .pending)
+            self.released = try values.decodeIfPresent([String].self, forKey: .released) ?? []
+        }
+
+        static let empty = Journal(overrides: [], pending: [])
+        var isEmpty: Bool { overrides.isEmpty && pending.isEmpty && released.isEmpty }
+        var owned: Set<String> {
+            Set(overrides.lazy.map(\.bundleID)).union(pending.lazy.map(\.bundleID))
+        }
     }
 
     private struct Parsed {
@@ -53,21 +65,15 @@ final class SwitchStore: @unchecked Sendable {
         var values: [String: Bool]
     }
 
-    private let copyValue: Read
-    private let setValue: Write
-    private let flush: Flush
+    private let readValue: () throws -> Data
+    private let replaceValue: (_ expected: Data, _ replacement: Data) throws -> Void
     private let journalURL: URL
+    private let lockDescriptor: Int32
 
     init() throws {
-        guard let library = dlopen(nil, RTLD_NOW),
-              let read = dlsym(library, "_CFPreferencesCopyValueWithContainer"),
-              let write = dlsym(library, "_CFPreferencesSetValueWithContainer"),
-              let synchronize = dlsym(library, "_CFPreferencesSynchronizeWithContainer") else {
-            throw StoreError.unsupportedFormat
-        }
-        self.copyValue = unsafeBitCast(read, to: Read.self)
-        self.setValue = unsafeBitCast(write, to: Write.self)
-        self.flush = unsafeBitCast(synchronize, to: Flush.self)
+        let preferences = try ControlCenterPreferences()
+        self.readValue = preferences.readValue
+        self.replaceValue = preferences.replaceValue
 
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory,
@@ -78,98 +84,195 @@ final class SwitchStore: @unchecked Sendable {
         let directory = support.appendingPathComponent("d.iota.AbsolutelyInvisible", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         self.journalURL = directory.appendingPathComponent("SwitchOverrides.plist", isDirectory: false)
+        self.lockDescriptor = try Self.acquireLock(in: directory)
     }
 
-    func states() throws -> [String: Bool] {
-        let parsed = try parse(current())
-        return parsed.values.filter { !Self.isApple($0.key) }
+    /// Test-only dependency seam. The supplied replacement must compare `expected` before writing.
+    init(
+        directory: URL,
+        read: @escaping () throws -> Data,
+        replace: @escaping (_ expected: Data, _ replacement: Data) throws -> Void
+    ) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        self.readValue = read
+        self.replaceValue = replace
+        self.journalURL = directory.appendingPathComponent("SwitchOverrides.plist", isDirectory: false)
+        self.lockDescriptor = try Self.acquireLock(in: directory)
     }
 
-    /// Bundle identifiers whose values this store is responsible for restoring.
-    func owned() throws -> Set<String> {
-        let journal = try loadJournal()
-        return Set(journal.overrides.map(\.bundleID) + journal.pending.map(\.bundleID))
-    }
+    deinit { _ = Darwin.close(lockDescriptor) }
 
-    func apply(_ changes: [String: Bool]) throws {
-        guard !changes.keys.contains(where: Self.isApple) else { throw StoreError.forbiddenIdentifier }
-        let journal = try loadJournal()
-        guard journal.pending.isEmpty else { throw StoreError.recoveryRequired }
-
-        let originalData = try current()
-        var parsed = try parse(originalData)
-        try validate(journal.overrides, against: parsed.values)
-        for bundleID in changes.keys where parsed.positions[bundleID] == nil {
-            throw StoreError.missingApplication
+    func snapshot(recover: Bool) throws -> State {
+        if recover {
+            do {
+                return try snapshotPass(recover: true)
+            } catch StoreError.concurrentChange {
+                return try snapshotPass(recover: true)
+            }
         }
+        return try snapshotPass(recover: false)
+    }
 
-        var oldOverrides = Dictionary(uniqueKeysWithValues: journal.overrides.map { ($0.bundleID, $0) })
+    @discardableResult
+    func apply(_ changes: [String: Bool]) throws -> State {
+        guard !changes.keys.contains(where: Self.isApple) else { throw StoreError.forbiddenIdentifier }
+
+        let originalData = try readValue()
+        var parsed = try parse(originalData)
+        let storedJournal = try loadJournal()
+        var journal = storedJournal
+        try reconcile(&journal, against: parsed.values)
+        journal.released.removeAll { changes.keys.contains($0) }
+
+        var overrides = Dictionary(uniqueKeysWithValues: journal.overrides.map { ($0.bundleID, $0) })
         var pending: [Pending] = []
         for (bundleID, desired) in changes.sorted(by: { $0.key < $1.key }) {
             guard let before = parsed.values[bundleID], before != desired else { continue }
-            let original = oldOverrides[bundleID]?.original ?? before
+            let original = overrides[bundleID]?.original ?? before
             pending.append(Pending(bundleID: bundleID, original: original, before: before, after: desired))
             if desired == original {
-                oldOverrides.removeValue(forKey: bundleID)
+                overrides.removeValue(forKey: bundleID)
             } else {
-                oldOverrides[bundleID] = Override(bundleID: bundleID, original: original, applied: desired)
+                overrides[bundleID] = Override(bundleID: bundleID, original: original, applied: desired)
             }
             set(desired, for: bundleID, in: &parsed)
         }
-        guard !pending.isEmpty else { return }
 
-        let finalOverrides = oldOverrides.values.sorted { $0.bundleID < $1.bundleID }
-        try persist(Journal(overrides: journal.overrides, pending: pending))
-        let replacement = try PropertyListSerialization.data(
-            fromPropertyList: parsed.contents,
-            format: .binary,
-            options: 0
+        guard !pending.isEmpty else {
+            if journal != storedJournal { try persist(journal) }
+            return state(parsed: parsed, journal: journal)
+        }
+
+        let finalOverrides = overrides.values.sorted { $0.bundleID < $1.bundleID }
+        let pendingJournal = Journal(
+            overrides: journal.overrides,
+            pending: journal.pending + pending,
+            released: journal.released
         )
-        try replace(originalData, with: replacement)
-        try persist(Journal(overrides: finalOverrides, pending: []))
+        try persist(pendingJournal)
+        let replacement = try serialize(parsed)
+        try replaceValue(originalData, replacement)
+        journal = Journal(overrides: finalOverrides, pending: journal.pending, released: journal.released)
+        try persist(journal)
+        return state(parsed: parsed, journal: journal)
     }
 
     func restore() throws {
-        let journal = try loadJournal()
-        guard !journal.overrides.isEmpty || !journal.pending.isEmpty else { return }
+        do {
+            try restorePass()
+        } catch StoreError.concurrentChange {
+            try restorePass()
+        }
+    }
 
-        let originalData = try current()
+    private func snapshotPass(recover: Bool) throws -> State {
+        let originalData = try readValue()
         var parsed = try parse(originalData)
-        var originals: [String: Bool] = [:]
-        var permitted: [String: Set<Bool>] = [:]
-        for item in journal.overrides {
-            try mergeOriginal(item.original, for: item.bundleID, into: &originals)
-            permitted[item.bundleID, default: []].formUnion([item.original, item.applied])
+        let storedJournal = try loadJournal()
+        var journal = storedJournal
+        try reconcile(&journal, against: parsed.values)
+
+        if recover {
+            try restorePresent(originalData, parsed: &parsed, previous: storedJournal, journal: &journal)
+        } else if journal != storedJournal { try persist(journal) }
+        return state(parsed: parsed, journal: journal)
+    }
+
+    private func restorePass() throws {
+        let storedJournal = try loadJournal()
+        guard !storedJournal.overrides.isEmpty || !storedJournal.pending.isEmpty else {
+            try validate(storedJournal)
+            return
         }
+
+        let originalData = try readValue()
+        var parsed = try parse(originalData)
+        var journal = storedJournal
+        try reconcile(&journal, against: parsed.values)
+        try restorePresent(originalData, parsed: &parsed, previous: storedJournal, journal: &journal)
+    }
+
+    private func restorePresent(
+        _ originalData: Data,
+        parsed: inout Parsed,
+        previous storedJournal: Journal,
+        journal: inout Journal
+    ) throws {
+        let restoring = presentOverrides(in: journal, parsed: &parsed)
+        if !restoring.isEmpty {
+            let pendingJournal = journalPreparingRestore(restoring, from: journal)
+            if pendingJournal != storedJournal { try persist(pendingJournal) }
+            try replaceValue(originalData, serialize(parsed))
+            journal.overrides.removeAll { parsed.positions[$0.bundleID] != nil }
+        }
+        if journal != storedJournal { try persist(journal) }
+    }
+
+    /// Resolves completed or abandoned transactions per identifier, and releases only identifiers
+    /// whose current value proves another writer reclaimed them. Missing identifiers remain journaled.
+    private func reconcile(_ journal: inout Journal, against values: [String: Bool]) throws {
+        try validate(journal)
+        var overrides = Dictionary(uniqueKeysWithValues: journal.overrides.map { ($0.bundleID, $0) })
+        var unresolved: [Pending] = []
+
         for item in journal.pending {
-            try mergeOriginal(item.original, for: item.bundleID, into: &originals)
-            permitted[item.bundleID, default: []].formUnion([item.original, item.before, item.after])
-        }
-        for (bundleID, allowed) in permitted {
-            guard let value = parsed.values[bundleID],
-                  allowed.contains(value) else { throw StoreError.concurrentChange }
-        }
-        for (bundleID, value) in originals {
-            set(value, for: bundleID, in: &parsed)
+            guard let current = values[item.bundleID] else {
+                unresolved.append(item)
+                continue
+            }
+            if current == item.after {
+                if item.after == item.original {
+                    overrides.removeValue(forKey: item.bundleID)
+                } else {
+                    overrides[item.bundleID] = Override(
+                        bundleID: item.bundleID,
+                        original: item.original,
+                        applied: item.after
+                    )
+                }
+            } else if current != item.before {
+                throw StoreError.corruptJournal
+            }
         }
 
-        let replacement = try PropertyListSerialization.data(
-            fromPropertyList: parsed.contents,
-            format: .binary,
-            options: 0
+        let unresolvedIDs = Set(unresolved.map(\.bundleID))
+        var released = Set(journal.released)
+        for (bundleID, item) in overrides where !unresolvedIDs.contains(bundleID) {
+            guard let current = values[bundleID] else { continue }
+            if current == item.original {
+                overrides.removeValue(forKey: bundleID)
+                released.insert(bundleID)
+            } else if current != item.applied {
+                throw StoreError.corruptJournal
+            }
+        }
+
+        journal.overrides = overrides.values.sorted { $0.bundleID < $1.bundleID }
+        journal.pending = unresolved.sorted { $0.bundleID < $1.bundleID }
+        journal.released = released.sorted()
+    }
+
+    private func presentOverrides(in journal: Journal, parsed: inout Parsed) -> [Override] {
+        let restoring = journal.overrides.filter { parsed.positions[$0.bundleID] != nil }
+        for item in restoring {
+            set(item.original, for: item.bundleID, in: &parsed)
+        }
+        return restoring
+    }
+
+    private func journalPreparingRestore(_ restoring: [Override], from journal: Journal) -> Journal {
+        let pending = restoring.map {
+            Pending(bundleID: $0.bundleID, original: $0.original, before: $0.applied, after: $0.original)
+        }
+        return Journal(
+            overrides: journal.overrides,
+            pending: journal.pending + pending,
+            released: journal.released
         )
-        try replace(originalData, with: replacement)
-        try removeJournal()
     }
+}
 
-    private func current() throws -> Data {
-        guard flush(domain, user, host, container).boolValue,
-              let data = copyValue(key, domain, user, host, container)?.takeRetainedValue() as? Data else {
-            throw StoreError.missingAccess
-        }
-        return data
-    }
-
+extension SwitchStore {
     private func parse(_ data: Data) throws -> Parsed {
         guard let contents = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [Any],
               contents.count.isMultiple(of: 2) else { throw StoreError.unsupportedFormat }
@@ -189,6 +292,10 @@ final class SwitchStore: @unchecked Sendable {
         return Parsed(contents: contents, positions: positions, values: values)
     }
 
+    private func serialize(_ parsed: Parsed) throws -> Data {
+        try PropertyListSerialization.data(fromPropertyList: parsed.contents, format: .binary, options: 0)
+    }
+
     private func set(_ value: Bool, for bundleID: String, in parsed: inout Parsed) {
         guard let index = parsed.positions[bundleID],
               var entry = parsed.contents[index] as? [String: Any] else { return }
@@ -197,49 +304,51 @@ final class SwitchStore: @unchecked Sendable {
         parsed.values[bundleID] = value
     }
 
-    private func replace(_ expected: Data, with replacement: Data) throws {
-        guard try current() == expected else { throw StoreError.concurrentChange }
-        setValue(key, replacement as CFData, domain, user, host, container)
-        guard flush(domain, user, host, container).boolValue else { throw StoreError.rejected }
-        guard try current() == replacement else { throw StoreError.concurrentChange }
+    private func state(parsed: Parsed, journal: Journal) -> State {
+        State(
+            states: parsed.values.filter { !Self.isApple($0.key) },
+            owned: journal.owned,
+            released: Set(journal.released)
+        )
     }
 
-    private func validate(_ overrides: [Override], against values: [String: Bool]) throws {
-        for item in overrides {
-            guard values[item.bundleID] == item.applied else { throw StoreError.concurrentChange }
+    private func validate(_ journal: Journal) throws {
+        let overrideIDs = journal.overrides.map(\.bundleID)
+        let pendingIDs = journal.pending.map(\.bundleID)
+        let releasedIDs = journal.released
+        guard Set(overrideIDs).count == overrideIDs.count,
+              Set(pendingIDs).count == pendingIDs.count,
+              Set(releasedIDs).count == releasedIDs.count,
+              !(overrideIDs + pendingIDs + releasedIDs).contains(where: { $0.isEmpty || Self.isApple($0) }),
+              Set(releasedIDs).isDisjoint(with: overrideIDs + pendingIDs),
+              journal.overrides.allSatisfy({ $0.original != $0.applied }),
+              journal.pending.allSatisfy({ $0.before != $0.after }) else {
+            throw StoreError.corruptJournal
+        }
+
+        let overrides = Dictionary(uniqueKeysWithValues: journal.overrides.map { ($0.bundleID, $0) })
+        for item in journal.pending {
+            if let existing = overrides[item.bundleID] {
+                guard existing.original == item.original, existing.applied == item.before else {
+                    throw StoreError.corruptJournal
+                }
+            } else if item.original != item.before {
+                throw StoreError.corruptJournal
+            }
         }
     }
 
-    private func mergeOriginal(_ value: Bool, for bundleID: String, into originals: inout [String: Bool]) throws {
-        guard !Self.isApple(bundleID) else { throw StoreError.corruptJournal }
-        if let existing = originals[bundleID], existing != value { throw StoreError.corruptJournal }
-        originals[bundleID] = value
-    }
-
     private func loadJournal() throws -> Journal {
-        guard FileManager.default.fileExists(atPath: journalURL.path) else { return Journal(
-            overrides: [],
-            pending: []
-        ) }
+        guard FileManager.default.fileExists(atPath: journalURL.path) else { return .empty }
         do {
-            let journal = try PropertyListDecoder().decode(Journal.self, from: Data(contentsOf: journalURL))
-            let overrideIDs = journal.overrides.map(\.bundleID)
-            let pendingIDs = journal.pending.map(\.bundleID)
-            guard Set(overrideIDs).count == overrideIDs.count,
-                  Set(pendingIDs).count == pendingIDs.count,
-                  !(overrideIDs + pendingIDs).contains(where: { $0.isEmpty || Self.isApple($0) }) else {
-                throw StoreError.corruptJournal
-            }
-            return journal
-        } catch let error as StoreError {
-            throw error
+            return try PropertyListDecoder().decode(Journal.self, from: Data(contentsOf: journalURL))
         } catch {
             throw StoreError.corruptJournal
         }
     }
 
     private func persist(_ journal: Journal) throws {
-        if journal.overrides.isEmpty, journal.pending.isEmpty {
+        if journal.isEmpty {
             try removeJournal()
             return
         }
@@ -267,10 +376,21 @@ final class SwitchStore: @unchecked Sendable {
     }
 
     private func synchronizeDirectory() throws {
-        let descriptor = open(journalURL.deletingLastPathComponent().path, O_RDONLY)
+        let descriptor = open(journalURL.deletingLastPathComponent().path, O_RDONLY | O_CLOEXEC)
         guard descriptor >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
         defer { close(descriptor) }
         guard fsync(descriptor) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+    }
+
+    private static func acquireLock(in directory: URL) throws -> Int32 {
+        let path = directory.appendingPathComponent("SwitchOverrides.lock", isDirectory: false).path
+        let flags = O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW | O_EXLOCK | O_NONBLOCK
+        let descriptor = open(path, flags, mode_t(S_IRUSR | S_IWUSR))
+        guard descriptor >= 0 else {
+            if errno == EWOULDBLOCK { throw StoreError.writerBusy }
+            throw POSIXError(.init(rawValue: errno) ?? .EIO)
+        }
+        return descriptor
     }
 
     private static func isApple(_ bundleID: String) -> Bool {
