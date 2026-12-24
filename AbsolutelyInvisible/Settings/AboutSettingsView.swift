@@ -45,29 +45,33 @@ struct AboutSettingsView: View {
                 }
                 .padding(.trailing, 8).padding(4)
             }
+            LuminareSection {
+                LuminareButtonRow {
+                    Button(AppUpdates.title) { AppUpdates.check() }
+                }
+                .luminareRoundingBehavior(top: true, bottom: true)
+            }
             LuminareSection(settingsText("Acknowledgements")) {
-                credit("Luminare", project: "KrLite/Luminare")
-                    .luminareRoundingBehavior(top: true)
-                credit("KeyboardShortcuts", project: "sindresorhus/KeyboardShortcuts")
-                credit("LaunchAtLogin-Modern", project: "sindresorhus/LaunchAtLogin-Modern")
-                credit("Defaults", project: "sindresorhus/Defaults")
-                credit("TranslateKit", project: "FlineDev/TranslateKit")
-                credit("SFSafeSymbols", project: "SFSafeSymbols/SFSafeSymbols")
-                    .luminareRoundingBehavior(bottom: true)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "Luminare")
+                        Text(settingsText("Settings design system"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        if let url = URL(string: "https://github.com/MrKai77/Luminare") { openURL(url) }
+                    } label: {
+                        Image(systemSymbol: .link)
+                    }
+                    .accessibilityLabel("Luminare GitHub")
+                    .luminareContentSize(aspectRatio: 1, contentMode: .fit, hasFixedHeight: true)
+                    .luminareSurfaceStyle(.flat)
+                }
+                .padding(12)
+                .luminareRoundingBehavior(top: true, bottom: true)
             }
-        }
-    }
-
-    private func credit(_ name: String, project: String) -> some View {
-        Button {
-            if let url = URL(string: "https://github.com/\(project)") { openURL(url) }
-        } label: {
-            HStack {
-                Text(verbatim: name)
-                Spacer()
-                Image(systemSymbol: .arrowUpRight).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 6)
         }
     }
 }

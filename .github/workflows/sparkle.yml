@@ -1,0 +1,49 @@
+name: Prepare Sparkle appcast
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Draft release tag (e.g. v1.2.3) with AbsolutelyInvisible.zip'
+        required: true
+        type: string
+      sha256:
+        description: 'SHA-256 of the reviewed release ZIP'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/main' && github.repository == 'deltaiota/AbsolutelyInvisible'
+    runs-on: macos-26
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag }}
+      SHA256: ${{ inputs.sha256 }}
+      SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    steps:
+      - name: Fetch verified tools and reviewed draft asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v?[0-9]+(\.[0-9]+){1,2}$ && "$SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease | jq -e '.isDraft and (.isPrerelease | not)'
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p AbsolutelyInvisible.zip -D updates
+          echo "$SHA256  updates/AbsolutelyInvisible.zip" | shasum -a 256 -c -
+          gh release download 2.11.1 -R sparkle-project/Sparkle -p Sparkle-for-Swift-Package-Manager.zip
+          echo 'a2117a9371eae8058cee212525e16c0613b553ab068e66e70642e3b0a3ef9628  Sparkle-for-Swift-Package-Manager.zip' | shasum -a 256 -c -
+          ditto -xk Sparkle-for-Swift-Package-Manager.zip sparkle
+          gh api "repos/$GITHUB_REPOSITORY/contents/Scripts/appcast.sh?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > appcast.sh
+      - name: Sign and verify archive and feed
+        env:
+          SPARKLE_PRIVATE_ED_KEY: ${{ secrets.SPARKLE_PRIVATE_ED_KEY }}
+        run: bash appcast.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sparkle-${{ inputs.tag }}
+          path: updates/appcast.xml
+          if-no-files-found: error
