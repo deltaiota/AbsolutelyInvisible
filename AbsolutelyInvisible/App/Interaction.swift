@@ -21,22 +21,26 @@ extension Model {
         interaction = Task {
             await reveal(item.id)
             guard !Task.isCancelled else { return }
-            if items.contains(where: { $0.id == item.id && $0.visible }) {
-                await interact(item, action: action, feedback: feedback)
-            } else {
+            if !items.contains(where: { $0.id == item.id && $0.visible }) {
                 feedback(error ?? String(localized: "The menu bar item did not become ready."))
+            } else if let target = access.target(for: item) {
+                await interact(item, target: target, action: action, feedback: feedback)
+            } else {
+                feedback(MenuAccess.AccessError.applicationNotRunning.localizedDescription)
             }
             guard !Task.isCancelled else { return }
             await reveal(nil)
         }
     }
 
-    private func interact(_ item: BarItem, action: MenuAction, feedback: (String?) -> Void) async {
+    private func interact(
+        _ item: BarItem, target: MenuAccess.Target, action: MenuAction, feedback: (String?) -> Void
+    ) async {
         let trusted = AXIsProcessTrusted()
         var manual = action == .reveal || !trusted
         if !manual {
             do {
-                try await access.press(item.id)
+                try await target.press(afterReveal: !item.visible)
                 guard !Task.isCancelled else { return }
                 feedback(nil)
                 remember(item.id)
@@ -46,23 +50,9 @@ extension Model {
                 interactionError = error.localizedDescription
             }
         }
-        if manual {
-            feedback(manualFeedback(item, action: action, trusted: trusted))
-            guard requiresTracking(item) else { return }
-            try? await Task.sleep(for: .seconds(10), tolerance: .milliseconds(200))
-            guard !Task.isCancelled else { return }
-            await access.prepareForMonitoring(item.id)
-        } else {
-            // Visible items require no tracking or restoration.
-            guard requiresTracking(item) else { return }
-            try? await Task.sleep(for: .milliseconds(350))
-        }
-        // Only an active, temporarily revealed target warrants any polling.
-        var interval = 200
-        while !Task.isCancelled, await access.interacting(item.id) {
-            try? await Task.sleep(for: .milliseconds(interval), tolerance: .milliseconds(60))
-            interval = min(750, interval + 100)
-        }
+        if manual { feedback(manualFeedback(item, action: action, trusted: trusted)) }
+        guard requiresTracking(item) else { return }
+        await target.waitForClose(manual: manual, trusted: trusted)
     }
 
     private func manualFeedback(_ item: BarItem, action: MenuAction, trusted: Bool) -> String? {

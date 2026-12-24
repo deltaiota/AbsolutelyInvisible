@@ -5,7 +5,7 @@ import ApplicationServices
 final class MenuAccess {
     enum AccessError: LocalizedError {
         case applicationNotRunning
-        case menuExtraUnavailable
+
         case menuExtraNotReady
         case pressFailed(AXError)
 
@@ -13,10 +13,10 @@ final class MenuAccess {
             switch self {
             case .applicationNotRunning:
                 String(localized: "The application is not running.")
-            case .menuExtraUnavailable:
-                String(localized: "The application does not expose a menu bar item.")
+
             case .menuExtraNotReady:
                 String(localized: "The menu bar item did not become ready.")
+
             case .pressFailed:
                 String(localized: "Could not open this menu.")
             }
@@ -28,7 +28,6 @@ final class MenuAccess {
         let processIdentifier: pid_t
     }
 
-    private let helper = Helper()
     private(set) var cachedIDs = Set<String>()
     private var scanned: [String: pid_t] = [:]
     var onChange: (() -> Void)?
@@ -46,7 +45,13 @@ final class MenuAccess {
         scanned = scanned.filter { current[$0.key] == $0.value }
         guard !candidates.isEmpty else { return }
         discoveryTask = Task(priority: .utility) { [weak self] in
-            let found = await Helper().discover(candidates)
+            var found = Set<String>()
+            for candidate in candidates {
+                guard !Task.isCancelled else { return }
+                if await Target(pid: candidate.processIdentifier).available() {
+                    found.insert(candidate.bundleID)
+                }
+            }
             guard !Task.isCancelled, let self else { return }
             scanned = current
             if !found.isEmpty {
@@ -62,134 +67,97 @@ final class MenuAccess {
         discoveryTask = nil
     }
 
-    func prepareForMonitoring(_ id: String) async {
-        guard AXIsProcessTrusted(), isThirdParty(id),
-              let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first else { return }
-        _ = await helper.prepare(Candidate(bundleID: id, processIdentifier: app.processIdentifier))
-    }
-
-    /// Reports whether the target menu extra currently owns an open menu or anchored popover.
-    func interacting(_ id: String) async -> Bool {
-        guard isThirdParty(id),
-              let application = NSRunningApplication.runningApplications(withBundleIdentifier: id).first,
-              !application.isTerminated
-        else { return false }
-        return await helper.interacting(id, processIdentifier: application.processIdentifier)
-    }
-
-    /// Presses the menu extra belonging to `id` exactly once.
-    func press(_ id: String) async throws {
-        guard isThirdParty(id),
-              let application = NSRunningApplication.runningApplications(withBundleIdentifier: id).first,
-              !application.isTerminated
-        else {
-            throw AccessError.applicationNotRunning
-        }
-
-        let candidate = Candidate(bundleID: id, processIdentifier: application.processIdentifier)
-        await helper.invalidate(id)
-
-        // Visibility changes are laid out asynchronously by the menu bar. Wait for a bounded
-        // interval, but never retry the action itself: a repeated AXPress can close the menu.
-        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
-        let screens = NSScreen.screens
-        let primaryTop = screens.first?.frame.maxY ?? 0
-        let bounds = screens.map { screen in
-            let frame = screen.frame
-            return CGRect(x: frame.minX, y: primaryTop - frame.maxY, width: frame.width, height: frame.height)
-        }
-        while await !(helper.ready(candidate, screens: bounds)) {
-            guard ContinuousClock.now < deadline else {
-                throw AccessError.menuExtraNotReady
-            }
-            try await Task.sleep(for: .milliseconds(30))
-        }
-
-        try Task.checkCancellation()
-        let result = await helper.press(id)
-        // AXPress can time out while the target is tracking a menu it already opened.
-        if result == .cannotComplete {
-            for _ in 0 ..< 3 {
-                if await interacting(id) { return }
-                try await Task.sleep(for: .milliseconds(80))
-            }
-        }
-        guard result == .success else { throw AccessError.pressFailed(result) }
-    }
-
-    private func isThirdParty(_ bundleID: String) -> Bool {
-        bundleID != Bundle.main.bundleIdentifier &&
-            !bundleID.hasPrefix("com.apple.") &&
-            bundleID != "com.apple"
+    func target(for item: BarItem) -> Target? {
+        guard item.id != Bundle.main.bundleIdentifier, !item.id.hasPrefix("com.apple."), item.id != "com.apple",
+              let app = NSRunningApplication(processIdentifier: item.processIdentifier),
+              app.bundleIdentifier == item.id, !app.isTerminated else { return nil }
+        return Target(pid: item.processIdentifier)
     }
 
     private struct Handle {
-        let processIdentifier: pid_t
         let application: AXUIElement
-        let extras: AXUIElement
         let element: AXUIElement
     }
 
-    private actor Helper {
-        private var handles: [String: Handle] = [:]
+    /// Each interaction owns its AX references. A superseding request cannot reuse a stale process or handle.
+    actor Target {
+        private let pid: pid_t
+        private var handle: Handle?
 
-        func discover(_ candidates: [Candidate]) -> Set<String> {
-            var found = Set<String>()
-            for candidate in candidates {
-                if Task.isCancelled { break }
-                if menuExtra(for: candidate.processIdentifier) != nil { found.insert(candidate.bundleID) }
+        init(pid: pid_t) { self.pid = pid }
+
+        func available() -> Bool { menuExtra(for: pid) != nil }
+
+        func press(afterReveal: Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(2)
+            let system = afterReveal ? AXUIElementCreateSystemWide() : nil
+            while true {
+                try Task.checkCancellation()
+                if let target = menuExtra(for: pid),
+                   let rect = frame(of: target.element),
+                   (attribute(kAXHiddenAttribute, of: target.element) as Bool?) != true,
+                   isReady(target.element, at: rect, system: system) {
+                    handle = target
+                    try Task.checkCancellation()
+                    // AXPress may time out while tracking an already open menu. Never press twice.
+                    let result = AXUIElementPerformAction(target.element, kAXPressAction as CFString)
+                    if result == .success { return }
+                    if result == .cannotComplete {
+                        for attempt in 0 ..< 3 {
+                            if attempt > 0 { try await Task.sleep(for: .milliseconds(80)) }
+                            if interacting() { return }
+                        }
+                    }
+                    throw AccessError.pressFailed(result)
+                }
+                guard ContinuousClock.now < deadline else { throw AccessError.menuExtraNotReady }
+                try await Task.sleep(for: .milliseconds(25))
             }
-            return found
         }
 
-        func invalidate(_ id: String) { handles[id] = nil }
-
-        func ready(_ candidate: Candidate, screens: [CGRect]) -> Bool {
-            if prepare(candidate), isReady(candidate.bundleID, screens: screens) { return true }
-            invalidate(candidate.bundleID)
-            return false
-        }
-
-        func prepare(_ candidate: Candidate) -> Bool {
-            if let handle = handles[candidate.bundleID],
-               handle.processIdentifier == candidate.processIdentifier {
-                return true
+        /// Hidden items can still report their old frame until MenuBarAgent has repacked the bar.
+        private func isReady(_ element: AXUIElement, at rect: CGRect, system: AXUIElement?) -> Bool {
+            guard let system else {
+                var count: UInt32 = 0
+                let center = CGPoint(x: rect.midX, y: rect.midY)
+                return CGGetDisplaysWithPoint(center, 0, nil, &count) == .success && count > 0
             }
-            guard let result = menuExtra(for: candidate.processIdentifier) else {
-                handles.removeValue(forKey: candidate.bundleID)
-                return false
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(system, Float(rect.midX), Float(rect.midY), &hit) == .success,
+                  let hit else { return false }
+            return CFEqual(hit, element)
+        }
+
+        func waitForClose(manual: Bool, trusted: Bool) async {
+            if manual {
+                try? await Task.sleep(for: .seconds(10), tolerance: .milliseconds(200))
+                guard !Task.isCancelled else { return }
+                if trusted, handle == nil { handle = menuExtra(for: pid) }
             }
-            handles[candidate.bundleID] = result
-            return true
-        }
-
-        func isReady(_ bundleID: String, screens: [CGRect]) -> Bool {
-            guard let element = handles[bundleID]?.element else { return false }
-
-            if let hidden: Bool = attribute(kAXHiddenAttribute, of: element), hidden {
-                return false
+            // A successful press can return before the menu or popover is on screen.
+            let deadline = ContinuousClock.now + .milliseconds(450)
+            var tracking = false
+            while !Task.isCancelled {
+                if interacting() {
+                    tracking = true
+                } else if manual || tracking || ContinuousClock.now >= deadline {
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(tracking ? 220 : 75), tolerance: .milliseconds(30))
             }
-
-            guard let rect = frame(of: element) else { return false }
-            return screens.contains { $0.contains(CGPoint(x: rect.midX, y: rect.midY)) }
         }
 
-        func press(_ bundleID: String) -> AXError {
-            guard !Task.isCancelled, let element = handles[bundleID]?.element else { return .invalidUIElement }
-            return AXUIElementPerformAction(element, kAXPressAction as CFString)
-        }
-
-        func interacting(_ bundleID: String, processIdentifier: pid_t) -> Bool {
+        private func interacting() -> Bool {
             // AXExtras retains its AXMenu child after tracking ends. Only an on-screen
             // menu-level window owned by this process indicates an active native menu.
             if let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]],
                windows.contains(where: { window in
-                   guard window[kCGWindowOwnerPID as String] as? pid_t == processIdentifier,
+                   guard window[kCGWindowOwnerPID as String] as? pid_t == pid,
                          let layer = window[kCGWindowLayer as String] as? Int else { return false }
                    return layer >= Int(CGWindowLevelForKey(.popUpMenuWindow))
                }) { return true }
 
-            guard let handle = handles[bundleID], handle.processIdentifier == processIdentifier,
+            guard let handle,
                   let itemFrame = frame(of: handle.element),
                   let windows: [AXUIElement] = attribute(kAXWindowsAttribute, of: handle.application)
             else { return false }
@@ -218,12 +186,7 @@ final class MenuAccess {
             AXUIElementSetMessagingTimeout(extras, 0.20)
 
             func handle(_ element: AXUIElement) -> Handle {
-                Handle(
-                    processIdentifier: processIdentifier,
-                    application: application,
-                    extras: extras,
-                    element: element
-                )
+                Handle(application: application, element: element)
             }
             if supportsPress(extras) { return handle(extras) }
             guard let children: [AXUIElement] = attribute(kAXChildrenAttribute, of: extras) else {

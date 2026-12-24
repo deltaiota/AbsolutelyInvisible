@@ -151,16 +151,6 @@
         }
       }
     },
-    "The application does not expose a menu bar item.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应用未提供可访问的菜单栏项目。"
-          }
-        }
-      }
-    },
     "The menu bar item did not become ready.": {
       "localizations": {
         "zh-Hans": {
