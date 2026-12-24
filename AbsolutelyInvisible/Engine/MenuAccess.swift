@@ -29,27 +29,43 @@ final class MenuAccess {
     }
 
     private let helper = Helper()
-    private let scanner = Helper()
-    private var cachedIDs = Set<String>()
+    private(set) var cachedIDs = Set<String>()
+    private var scanned: [String: pid_t] = [:]
     var onChange: (() -> Void)?
     private var discoveryTask: Task<Void, Never>?
 
-    /// Returns the most recently completed discovery and refreshes it off the main actor.
-    /// Accessibility messaging is synchronous, so returning the cache keeps callers responsive.
-    func discover() -> Set<String> {
-        let candidates = runningCandidates()
-        guard discoveryTask == nil else { return cachedIDs }
-
-        discoveryTask = Task { [weak self, scanner] in
-            let ids = await scanner.discover(candidates)
-            guard let self else { return }
-            if cachedIDs != ids {
-                cachedIDs = ids
+    /// Only inspect unknown processes while a UI is open. Cache negative results too.
+    func discover(_ apps: [String: NSRunningApplication]) {
+        let current = apps.mapValues(\.processIdentifier)
+        guard current != scanned else { return }
+        discoveryTask?.cancel()
+        cachedIDs = cachedIDs.filter { current[$0] == scanned[$0] && current[$0] != nil }
+        let candidates = current.compactMap { id, pid in
+            scanned[id] == pid ? nil : Candidate(bundleID: id, processIdentifier: pid)
+        }
+        scanned = scanned.filter { current[$0.key] == $0.value }
+        guard !candidates.isEmpty else { return }
+        discoveryTask = Task(priority: .utility) { [weak self] in
+            let found = await Helper().discover(candidates)
+            guard !Task.isCancelled, let self else { return }
+            scanned = current
+            if !found.isEmpty {
+                cachedIDs.formUnion(found)
                 onChange?()
             }
             discoveryTask = nil
         }
-        return cachedIDs
+    }
+
+    func stopDiscovery() {
+        discoveryTask?.cancel()
+        discoveryTask = nil
+    }
+
+    func prepareForMonitoring(_ id: String) async {
+        guard AXIsProcessTrusted(), isThirdParty(id),
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first else { return }
+        _ = await helper.prepare(Candidate(bundleID: id, processIdentifier: app.processIdentifier))
     }
 
     /// Reports whether the target menu extra currently owns an open menu or anchored popover.
@@ -75,8 +91,14 @@ final class MenuAccess {
 
         // Visibility changes are laid out asynchronously by the menu bar. Wait for a bounded
         // interval, but never retry the action itself: a repeated AXPress can close the menu.
-        let deadline = ContinuousClock.now.advanced(by: .milliseconds(600))
-        while await !(helper.ready(candidate)) {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        let screens = NSScreen.screens
+        let primaryTop = screens.first?.frame.maxY ?? 0
+        let bounds = screens.map { screen in
+            let frame = screen.frame
+            return CGRect(x: frame.minX, y: primaryTop - frame.maxY, width: frame.width, height: frame.height)
+        }
+        while await !(helper.ready(candidate, screens: bounds)) {
             guard ContinuousClock.now < deadline else {
                 throw AccessError.menuExtraNotReady
             }
@@ -93,16 +115,6 @@ final class MenuAccess {
             }
         }
         guard result == .success else { throw AccessError.pressFailed(result) }
-    }
-
-    private func runningCandidates() -> [Candidate] {
-        NSWorkspace.shared.runningApplications.compactMap { application in
-            guard !application.isTerminated,
-                  let bundleID = application.bundleIdentifier,
-                  isThirdParty(bundleID)
-            else { return nil }
-            return Candidate(bundleID: bundleID, processIdentifier: application.processIdentifier)
-        }
     }
 
     private func isThirdParty(_ bundleID: String) -> Bool {
@@ -122,24 +134,18 @@ final class MenuAccess {
         private var handles: [String: Handle] = [:]
 
         func discover(_ candidates: [Candidate]) -> Set<String> {
-            let live = Dictionary(
-                candidates.map { ($0.bundleID, $0.processIdentifier) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            handles = handles.filter { bundleID, handle in
-                live[bundleID] == handle.processIdentifier
+            var found = Set<String>()
+            for candidate in candidates {
+                if Task.isCancelled { break }
+                if menuExtra(for: candidate.processIdentifier) != nil { found.insert(candidate.bundleID) }
             }
-
-            for candidate in candidates where handles[candidate.bundleID] == nil {
-                handles[candidate.bundleID] = menuExtra(for: candidate.processIdentifier)
-            }
-            return Set(handles.keys)
+            return found
         }
 
         func invalidate(_ id: String) { handles[id] = nil }
 
-        func ready(_ candidate: Candidate) -> Bool {
-            if prepare(candidate), isReady(candidate.bundleID) { return true }
+        func ready(_ candidate: Candidate, screens: [CGRect]) -> Bool {
+            if prepare(candidate), isReady(candidate.bundleID, screens: screens) { return true }
             invalidate(candidate.bundleID)
             return false
         }
@@ -157,32 +163,23 @@ final class MenuAccess {
             return true
         }
 
-        func isReady(_ bundleID: String) -> Bool {
+        func isReady(_ bundleID: String, screens: [CGRect]) -> Bool {
             guard let element = handles[bundleID]?.element else { return false }
 
             if let hidden: Bool = attribute(kAXHiddenAttribute, of: element), hidden {
                 return false
             }
 
-            guard let position = pointAttribute(kAXPositionAttribute, of: element),
-                  let size = sizeAttribute(kAXSizeAttribute, of: element)
-            else { return false }
-
-            return position.x.isFinite && position.y.isFinite &&
-                size.width.isFinite && size.height.isFinite &&
-                size.width > 0 && size.height > 0
+            guard let rect = frame(of: element) else { return false }
+            return screens.contains { $0.contains(CGPoint(x: rect.midX, y: rect.midY)) }
         }
 
         func press(_ bundleID: String) -> AXError {
-            guard let element = handles[bundleID]?.element else { return .invalidUIElement }
+            guard !Task.isCancelled, let element = handles[bundleID]?.element else { return .invalidUIElement }
             return AXUIElementPerformAction(element, kAXPressAction as CFString)
         }
 
         func interacting(_ bundleID: String, processIdentifier: pid_t) -> Bool {
-            guard let handle = handles[bundleID], handle.processIdentifier == processIdentifier else {
-                return false
-            }
-
             // AXExtras retains its AXMenu child after tracking ends. Only an on-screen
             // menu-level window owned by this process indicates an active native menu.
             if let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]],
@@ -192,14 +189,15 @@ final class MenuAccess {
                    return layer >= Int(CGWindowLevelForKey(.popUpMenuWindow))
                }) { return true }
 
-            guard let itemFrame = frame(of: handle.element),
+            guard let handle = handles[bundleID], handle.processIdentifier == processIdentifier,
+                  let itemFrame = frame(of: handle.element),
                   let windows: [AXUIElement] = attribute(kAXWindowsAttribute, of: handle.application)
             else { return false }
 
             for window in windows {
-                guard let role: String = attribute(kAXRoleAttribute, of: window) else { continue }
-                if role == (kAXPopoverRole as String) { return true }
-                guard role == (kAXWindowRole as String), let windowFrame = frame(of: window) else { continue }
+                guard let role: String = attribute(kAXRoleAttribute, of: window),
+                      role == (kAXPopoverRole as String) || role == (kAXWindowRole as String),
+                      let windowFrame = frame(of: window) else { continue }
 
                 // Status-item panels are attached immediately below the owning item. Requiring
                 // both proximity and horizontal overlap excludes unrelated windows of the app.

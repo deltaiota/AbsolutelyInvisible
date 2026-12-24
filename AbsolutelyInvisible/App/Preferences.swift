@@ -6,4 +6,5 @@ extension Defaults.Keys {
     static let showSettingsInspector = Key<Bool>("showSettingsInspector", default: true)
     /// Older builds store a JSON blob, not a property-list dictionary.
     static let layout = Key<Data?>("layout")
+    static let recentMenus = Key<[String]>("recentMenus", default: [])
 }

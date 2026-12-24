@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import Defaults
 import Observation
 import SwiftUI
 
@@ -12,7 +13,7 @@ final class SearchController {
             panel.orderOut(nil)
             return
         }
-        model.refresh()
+        model.beginInspecting()
         let panel = panel ?? SearchPanel()
         self.panel = panel
         panel.present(model, below: button)
@@ -24,7 +25,7 @@ final class SearchController {
 final class SearchSession {
     let model: Model
     private weak var panel: SearchPanel?
-    private var index: SearchIndex
+    private let index: SearchIndex
     private(set) var results: [SearchIndex.Entry]
     private(set) var selectedID: String?
     @ObservationIgnored private var lastPointer = NSEvent.mouseLocation
@@ -38,14 +39,15 @@ final class SearchSession {
     init(model: Model, panel: SearchPanel) {
         self.model = model
         self.panel = panel
-        let index = SearchIndex(items: model.arrangedItems(), sections: model.sections)
+        let index = panel.index
+        index.update(items: model.arrangedItems(), sections: model.sections, recent: Defaults[.recentMenus])
         self.index = index
         self.results = index.matches("")
         self.selectedID = results.first?.id
     }
 
     func refresh() {
-        index = SearchIndex(items: model.arrangedItems(), sections: model.sections)
+        index.update(items: model.arrangedItems(), sections: model.sections, recent: Defaults[.recentMenus])
         filter(keeping: selectedID)
     }
 
@@ -70,16 +72,16 @@ final class SearchSession {
         selectedID = results[min(max(0, current + offset), results.count - 1)].id
     }
 
-    func submit() {
+    func submit(_ action: Model.MenuAction = .open) {
         guard let selected = results.first(where: { $0.id == selectedID }) else { return }
-        open(selected.item)
+        open(selected.item, action: action)
     }
 
-    func open(_ item: BarItem) {
+    func open(_ item: BarItem, action: Model.MenuAction = .open) {
         guard let panel, panel.isVisible,
               let current = model.items.first(where: { $0.id == item.id }) else { return }
         panel.orderOut(nil)
-        model.open(current)
+        panel.activate(current, action: action, model: model)
     }
 }
 
@@ -87,6 +89,10 @@ final class SearchSession {
 final class SearchPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    let index = SearchIndex()
+    private var notice: NSPanel?
+    private var dismissal: Task<Void, Never>?
+    private var request = 0
     private weak var session: SearchSession?
     private var top: CGFloat = 0
     private var left: CGFloat = 0
@@ -115,6 +121,8 @@ final class SearchPanel: NSPanel {
     }
 
     func present(_ model: Model, below button: NSStatusBarButton?) {
+        request += 1
+        clearNotice()
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
         guard let frame = screen?.visibleFrame else { return }
@@ -148,15 +156,71 @@ final class SearchPanel: NSPanel {
     }
 
     override func orderOut(_ sender: Any?) {
+        let model = session?.model
+        session = nil
         super.orderOut(sender)
         contentView = nil
+        index.releaseResults()
+        model?.endInspecting()
+    }
+
+    fileprivate func activate(_ item: BarItem, action: Model.MenuAction, model: Model) {
+        let current = request
+        if action == .open {
+            dismissal = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(320))
+                guard !Task.isCancelled else { return }
+                self?.showNotice(String(localized: "Opening \(item.name)…"))
+            }
+        }
+        model.open(item, action: action) { [weak self] message in
+            guard let self, current == request else { return }
+            clearNotice()
+            if let message { showNotice(message) }
+        }
+    }
+
+    private func clearNotice() {
+        dismissal?.cancel()
+        dismissal = nil
+        notice?.orderOut(nil)
+        notice = nil
+    }
+
+    private func showNotice(_ message: String) {
+        let panel = NSPanel(
+            contentRect: NSRect(x: left, y: top - 60, width: Self.width, height: 60),
+            styleMask: [.nonactivatingPanel, .borderless],
+            backing: .buffered,
+            defer: false
+        )
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.ignoresMouseEvents = true
+        panel.contentView = NSHostingView(
+            rootView: Text(message).lineLimit(2).padding(12)
+                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        )
+        panel.orderFrontRegardless()
+        notice = panel
+        dismissal = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { self?.clearNotice() }
+        }
     }
 
     override func sendEvent(_ event: NSEvent) {
         // The field editor owns candidate navigation and composition until the IME commits.
         if let session, event.type == .keyDown,
-           event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]),
            (firstResponder as? NSTextView)?.hasMarkedText() != true {
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            if [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.keyCode)) {
+                if modifiers == .option { session.submit(.reveal); return }
+                if modifiers == .command { session.submit(.pin); return }
+            }
+            guard modifiers.isEmpty else { super.sendEvent(event); return }
             switch Int(event.keyCode) {
             case kVK_DownArrow: session.move(1)
             case kVK_UpArrow: session.move(-1)

@@ -106,6 +106,19 @@ struct SearchView: View {
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityHint(item.id)
+        .contextMenu {
+            if item.manageable {
+                Button(String(localized: "Show Temporarily")) { session.open(item, action: .reveal) }
+                    .keyboardShortcut(.return, modifiers: .option)
+                Button(
+                    session.model
+                        .isPinned(item) ? String(localized: "Unpin") : String(localized: "Pin Visible")
+                ) {
+                    session.open(item, action: .pin)
+                }
+                .keyboardShortcut(.return, modifiers: .command)
+            }
+        }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .onContinuousHover { phase in
             if case .active = phase { session.hover(item.id) }
