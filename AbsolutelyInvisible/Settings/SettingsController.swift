@@ -38,9 +38,11 @@ final class SettingsController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if let token = self.closeObserver { NotificationCenter.default.removeObserver(token) }
-                model.endInspecting()
                 self.closeObserver = nil
+                // Detach the SwiftUI tree after AppKit has finished closing the window.
+                DispatchQueue.main.async { [weak window = self.window] in window?.contentView = nil }
                 self.window = nil
+                model.endInspecting()
             }
         }
         return window

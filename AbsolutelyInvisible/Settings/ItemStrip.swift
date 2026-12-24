@@ -110,7 +110,7 @@ struct ItemStrip: View {
             .localizedStandardContains(query)
         let suspended = model.suspended.contains(item.id)
         return Button { model.open(item) } label: {
-            StripIcon(item: item)
+            StripIcon(icon: model.icon(for: item))
                 .frame(width: 42, height: 42)
                 .background {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -173,10 +173,10 @@ struct ItemStrip: View {
 }
 
 struct StripIcon: View {
-    let item: BarItem
+    let icon: NSImage?
 
     var body: some View {
-        if let icon = item.icon {
+        if let icon {
             Image(nsImage: icon).resizable().scaledToFit().frame(width: 32, height: 32)
         } else {
             Image(systemSymbol: .appDashed).font(.title)

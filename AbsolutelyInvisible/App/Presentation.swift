@@ -31,11 +31,11 @@ struct Presentation {
     }
 
     mutating func observe(
-        _ live: [String: Int32],
         items: [BarItem],
         sections: [BarSection],
         now: ContinuousClock.Instant = .now
     ) {
+        let live = Dictionary(uniqueKeysWithValues: items.lazy.map { ($0.id, $0.processIdentifier) })
         defer { applications = live }
         guard let previous = applications else { return }
         for id in previous.keys where live[id] == nil { reset(id) }

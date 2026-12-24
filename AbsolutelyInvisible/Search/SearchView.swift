@@ -80,7 +80,7 @@ struct SearchView: View {
         let selected = session.selectedID == item.id
         return Button { session.open(item) } label: {
             HStack(spacing: 9) {
-                if let icon = item.icon {
+                if let icon = session.model.icon(for: item) {
                     Image(nsImage: icon).resizable().scaledToFit().frame(width: 26, height: 26)
                 } else {
                     Image(systemSymbol: .appDashed).font(.title2).frame(width: 26)

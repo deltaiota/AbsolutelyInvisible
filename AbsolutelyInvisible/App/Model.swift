@@ -58,8 +58,9 @@ final class Model {
     private var scheduledRefresh: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
     private var deadline: ContinuousClock.Instant?
-    private var applications: [String: NSRunningApplication] = [:]
-    private var inspectorCount = 0
+    @ObservationIgnored private var applications: [String: NSRunningApplication] = [:]
+    @ObservationIgnored private var inspectorCount = 0
+    @ObservationIgnored private var icons: [pid_t: NSImage] = [:]
 
     func start() {
         access.onChange = { [weak self] in self?.rebuild() }
@@ -219,7 +220,19 @@ extension Model {
 
     func endInspecting() {
         inspectorCount -= 1
-        if inspectorCount == 0 { access.stopDiscovery() }
+        guard inspectorCount == 0 else { return }
+        access.stopDiscovery()
+        icons.removeAll()
+    }
+
+    func icon(for item: BarItem) -> NSImage? {
+        guard inspectorCount > 0 else { return nil }
+        let pid = item.processIdentifier
+        if let icon = icons[pid] { return icon }
+        guard let app = applications[item.id], app.processIdentifier == pid,
+              let icon = app.icon else { return nil }
+        icons[pid] = icon
+        return icon
     }
 
     private func scheduleRefresh() {
@@ -255,6 +268,11 @@ extension Model {
                   !id.hasPrefix("com.apple."), running[id] == nil else { continue }
             running[id] = app
         }
+        if !icons.isEmpty {
+            for (id, app) in applications where running[id]?.processIdentifier != app.processIdentifier {
+                icons[app.processIdentifier] = nil
+            }
+        }
         applications = running
         if inspectorCount > 0, AXIsProcessTrusted() {
             access.discover(running.filter { snapshot.states[$0.key] == nil })
@@ -262,16 +280,13 @@ extension Model {
     }
 
     private func rebuild() {
-        let previous = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         var updated: [BarItem] = []
-        var live: [String: Int32] = [:]
         for (id, app) in applications {
             let managed = snapshot.owned.contains(id) || snapshot.states[id] == true
             guard managed || (snapshot.states[id] == nil && access.cachedIDs.contains(id)) else { continue }
             let name = app.localizedName ?? id
-            live[id] = app.processIdentifier
             updated.append(BarItem(
-                id: id, name: name, icon: previous[id]?.icon ?? (inspectorCount == 0 ? nil : app.icon),
+                id: id, name: name, processIdentifier: app.processIdentifier,
                 manageable: managed, visible: snapshot.states[id] ?? true,
                 sectionID: layout.section(for: id, name: name)
             ))
@@ -279,7 +294,7 @@ extension Model {
         updated.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         if items != updated { items = updated }
         if authorized {
-            presentation.observe(live, items: updated, sections: sections)
+            presentation.observe(items: updated, sections: sections)
             scheduleExpiry()
         }
     }

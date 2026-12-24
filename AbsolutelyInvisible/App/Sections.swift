@@ -1,9 +1,9 @@
-import AppKit
+import Foundation
 
 struct BarItem: Identifiable, Equatable {
     let id: String
     let name: String
-    let icon: NSImage?
+    let processIdentifier: pid_t
     let manageable: Bool
     let visible: Bool
     let sectionID: UUID?

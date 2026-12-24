@@ -98,7 +98,7 @@ struct SettingsView: View {
         .environment(drag)
         .overlay {
             if let active = drag.active {
-                StripIcon(item: active.item)
+                StripIcon(icon: model.icon(for: active.item))
                     .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
                     .position(active.point)
                     .allowsHitTesting(false)

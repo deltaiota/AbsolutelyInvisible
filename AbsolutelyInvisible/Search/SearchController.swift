@@ -6,17 +6,75 @@ import SwiftUI
 
 @MainActor
 final class SearchController {
-    private var panel: SearchPanel?
+    fileprivate var panel: SearchPanel?
+    private let index = SearchIndex()
+    private var notice: NSPanel?
+    private var dismissal: Task<Void, Never>?
+    private var request = 0
+    private var noticeFrame = NSRect.zero
 
     func show(_ model: Model, below button: NSStatusBarButton? = nil) {
-        if let panel, panel.isVisible {
+        if let panel {
             panel.orderOut(nil)
             return
         }
-        model.beginInspecting()
-        let panel = panel ?? SearchPanel()
+        request += 1
+        clearNotice()
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main
+        else { return }
+        let panel = SearchPanel(controller: self, index: index)
         self.panel = panel
-        panel.present(model, below: button)
+        model.beginInspecting()
+        panel.present(model, below: button, in: screen.visibleFrame)
+    }
+
+    fileprivate func activate(_ item: BarItem, action: Model.MenuAction, model: Model, frame: NSRect) {
+        noticeFrame = NSRect(x: frame.minX, y: frame.maxY - 60, width: frame.width, height: 60)
+        let current = request
+        if action == .open {
+            dismissal = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(320))
+                guard !Task.isCancelled else { return }
+                self?.showNotice(String(localized: "Opening \(item.name)…"))
+            }
+        }
+        model.open(item, action: action) { [weak self] message in
+            guard let self, current == request else { return }
+            clearNotice()
+            if let message { showNotice(message) }
+        }
+    }
+
+    private func clearNotice() {
+        dismissal?.cancel()
+        dismissal = nil
+        notice?.close()
+        notice = nil
+    }
+
+    private func showNotice(_ message: String) {
+        let panel = NSPanel(
+            contentRect: noticeFrame,
+            styleMask: [.nonactivatingPanel, .borderless],
+            backing: .buffered,
+            defer: false
+        )
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.ignoresMouseEvents = true
+        panel.contentView = NSHostingView(
+            rootView: Text(message).lineLimit(2).padding(12)
+                .glassEffect(.regular, in: .rect(cornerRadius: 14))
+        )
+        panel.orderFrontRegardless()
+        notice = panel
+        dismissal = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { self?.clearNotice() }
+        }
     }
 }
 
@@ -47,6 +105,7 @@ final class SearchSession {
     }
 
     func refresh() {
+        guard panel?.isVisible == true else { return }
         index.update(items: model.arrangedItems(), sections: model.sections, recent: Defaults[.recentMenus])
         filter(keeping: selectedID)
     }
@@ -81,7 +140,7 @@ final class SearchSession {
         guard let panel, panel.isVisible,
               let current = model.items.first(where: { $0.id == item.id }) else { return }
         panel.orderOut(nil)
-        panel.activate(current, action: action, model: model)
+        panel.controller?.activate(current, action: action, model: model, frame: panel.frame)
     }
 }
 
@@ -89,11 +148,9 @@ final class SearchSession {
 final class SearchPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
-    let index = SearchIndex()
-    private var notice: NSPanel?
-    private var dismissal: Task<Void, Never>?
-    private var request = 0
-    private weak var session: SearchSession?
+    fileprivate weak var controller: SearchController?
+    let index: SearchIndex
+    private var session: SearchSession?
     private var top: CGFloat = 0
     private var left: CGFloat = 0
     private var capacity = 8
@@ -102,7 +159,9 @@ final class SearchPanel: NSPanel {
     static let inset: CGFloat = 8
     private static let width: CGFloat = 416
 
-    init() {
+    init(controller: SearchController, index: SearchIndex) {
+        self.controller = controller
+        self.index = index
         super.init(
             contentRect: .zero,
             styleMask: [.nonactivatingPanel, .fullSizeContentView],
@@ -120,12 +179,7 @@ final class SearchPanel: NSPanel {
         acceptsMouseMovedEvents = true
     }
 
-    func present(_ model: Model, below button: NSStatusBarButton?) {
-        request += 1
-        clearNotice()
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-        guard let frame = screen?.visibleFrame else { return }
+    func present(_ model: Model, below button: NSStatusBarButton?, in frame: CGRect) {
         let anchor = button.flatMap { $0.window?.convertToScreen($0.convert($0.bounds, to: nil)) }
         let center = anchor?.midX ?? frame.midX
         left = min(max(center - Self.width / 2, frame.minX + 8), frame.maxX - Self.width - 8).rounded()
@@ -152,63 +206,17 @@ final class SearchPanel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
-        if isVisible { orderOut(nil) }
+        if session != nil { orderOut(nil) }
     }
 
     override func orderOut(_ sender: Any?) {
-        let model = session?.model
-        session = nil
+        guard let session else { super.orderOut(sender); return }
+        self.session = nil
         super.orderOut(sender)
         contentView = nil
         index.releaseResults()
-        model?.endInspecting()
-    }
-
-    fileprivate func activate(_ item: BarItem, action: Model.MenuAction, model: Model) {
-        let current = request
-        if action == .open {
-            dismissal = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(320))
-                guard !Task.isCancelled else { return }
-                self?.showNotice(String(localized: "Opening \(item.name)…"))
-            }
-        }
-        model.open(item, action: action) { [weak self] message in
-            guard let self, current == request else { return }
-            clearNotice()
-            if let message { showNotice(message) }
-        }
-    }
-
-    private func clearNotice() {
-        dismissal?.cancel()
-        dismissal = nil
-        notice?.orderOut(nil)
-        notice = nil
-    }
-
-    private func showNotice(_ message: String) {
-        let panel = NSPanel(
-            contentRect: NSRect(x: left, y: top - 60, width: Self.width, height: 60),
-            styleMask: [.nonactivatingPanel, .borderless],
-            backing: .buffered,
-            defer: false
-        )
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.level = .floating
-        panel.hidesOnDeactivate = false
-        panel.ignoresMouseEvents = true
-        panel.contentView = NSHostingView(
-            rootView: Text(message).lineLimit(2).padding(12)
-                .glassEffect(.regular, in: .rect(cornerRadius: 14))
-        )
-        panel.orderFrontRegardless()
-        notice = panel
-        dismissal = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { self?.clearNotice() }
-        }
+        controller?.panel = nil
+        session.model.endInspecting()
     }
 
     override func sendEvent(_ event: NSEvent) {

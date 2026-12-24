@@ -133,7 +133,7 @@ final class SearchTests: XCTestCase {
         BarItem(
             id: id,
             name: name,
-            icon: nil,
+            processIdentifier: 1,
             manageable: true,
             visible: visible,
             sectionID: section
