@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+Tools/OverflowProbe/OverflowProbe.xcodeproj/
+Tools/SwitchProbe/SwitchProbe.xcodeproj/
+build/
+DerivedData/
+*.profraw
+*.xcuserstate
+xcuserdata/

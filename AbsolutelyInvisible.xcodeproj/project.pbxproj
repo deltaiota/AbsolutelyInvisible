@@ -1,0 +1,444 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		12E4652E8E08C81A4BD60E2D /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = CC1EBA7836C60ACD0F56391F /* KeyboardShortcuts */; };
+		4BDDA095C921ECC0383CA5A5 /* LaunchAtLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 0BA93F515598BB98A8EA294D /* LaunchAtLogin */; };
+		6C8CA982E5D3129C163970AC /* Defaults in Frameworks */ = {isa = PBXBuildFile; productRef = B8BCA89B93D3F9BA8A4384C8 /* Defaults */; };
+		C6F3682A8DDAFBCAEA93A3C6 /* SFSafeSymbols in Frameworks */ = {isa = PBXBuildFile; productRef = 4928DDCB0E8D5198FC394E2B /* SFSafeSymbols */; };
+		D124D76BFB154E2E8A2BB346 /* TranslateKit in Frameworks */ = {isa = PBXBuildFile; productRef = 446F441B7EA25F3EAD43D2EB /* TranslateKit */; };
+		EB11EEC6DFE8805CFB96818A /* Luminare in Frameworks */ = {isa = PBXBuildFile; productRef = CCC895C1C06485FF280274D1 /* Luminare */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		C3B6E257CB7C47A6A0E5A1ED /* Absolutely Invisible.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Absolutely Invisible.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		D82B0B5CD8422BD873C632DF /* AbsolutelyInvisible */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = AbsolutelyInvisible;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7ECABA25BCF60E6E89DB29DB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6C8CA982E5D3129C163970AC /* Defaults in Frameworks */,
+				4BDDA095C921ECC0383CA5A5 /* LaunchAtLogin in Frameworks */,
+				C6F3682A8DDAFBCAEA93A3C6 /* SFSafeSymbols in Frameworks */,
+				D124D76BFB154E2E8A2BB346 /* TranslateKit in Frameworks */,
+				EB11EEC6DFE8805CFB96818A /* Luminare in Frameworks */,
+				12E4652E8E08C81A4BD60E2D /* KeyboardShortcuts in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		05903A1BA8B3ED1A2F33F867 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C3B6E257CB7C47A6A0E5A1ED /* Absolutely Invisible.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		EEE1EA49D20F900D4D295788 = {
+			isa = PBXGroup;
+			children = (
+				D82B0B5CD8422BD873C632DF /* AbsolutelyInvisible */,
+				05903A1BA8B3ED1A2F33F867 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7AB4447E8D36A0C411D901B7 /* AbsolutelyInvisible */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0C941D29C7509F42235FD7C /* Build configuration list for PBXNativeTarget "AbsolutelyInvisible" */;
+			buildPhases = (
+				0D8E3229AC3AA40B7B781BEB /* Sources */,
+				95E6E8BFE172A36F340A7B85 /* Resources */,
+				7ECABA25BCF60E6E89DB29DB /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D82B0B5CD8422BD873C632DF /* AbsolutelyInvisible */,
+			);
+			name = AbsolutelyInvisible;
+			packageProductDependencies = (
+				B8BCA89B93D3F9BA8A4384C8 /* Defaults */,
+				0BA93F515598BB98A8EA294D /* LaunchAtLogin */,
+				4928DDCB0E8D5198FC394E2B /* SFSafeSymbols */,
+				446F441B7EA25F3EAD43D2EB /* TranslateKit */,
+				CCC895C1C06485FF280274D1 /* Luminare */,
+				CC1EBA7836C60ACD0F56391F /* KeyboardShortcuts */,
+			);
+			productName = AbsolutelyInvisible;
+			productReference = C3B6E257CB7C47A6A0E5A1ED /* Absolutely Invisible.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		66A93120C98BAA360676257B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2630;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 92B134367F85B80309568BB1 /* Build configuration list for PBXProject "AbsolutelyInvisible" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = EEE1EA49D20F900D4D295788;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				566A2FC662D788968DEC525A /* XCRemoteSwiftPackageReference "Defaults" */,
+				DF068456A3DC92203BFC5F40 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
+				2344314E41DA724C1A175C96 /* XCRemoteSwiftPackageReference "LaunchAtLogin-Modern" */,
+				4CE80344F79137488397064E /* XCRemoteSwiftPackageReference "Luminare" */,
+				8AFBE58BDC02D2D1AE362AD8 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */,
+				BFD8AA26F6C52A90D5E67CEE /* XCRemoteSwiftPackageReference "TranslateKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 05903A1BA8B3ED1A2F33F867 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7AB4447E8D36A0C411D901B7 /* AbsolutelyInvisible */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		95E6E8BFE172A36F340A7B85 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0D8E3229AC3AA40B7B781BEB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		3D90856F401AAA33771A9297 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		532314201CB41EB3930EFFA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		6A4372864806945A5B7521AE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXECUTABLE_NAME = AbsolutelyInvisible;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Absolutely Invisible";
+				INFOPLIST_KEY_CFBundleName = "Absolutely Invisible";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_LSUIElement = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = d.iota.AbsolutelyInvisible;
+				PRODUCT_MODULE_NAME = AbsolutelyInvisible;
+				PRODUCT_NAME = "Absolutely Invisible";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		E0B6E123EA77E4BE72A0915E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				EXECUTABLE_NAME = AbsolutelyInvisible;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Absolutely Invisible";
+				INFOPLIST_KEY_CFBundleName = "Absolutely Invisible";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_LSUIElement = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = d.iota.AbsolutelyInvisible;
+				PRODUCT_MODULE_NAME = AbsolutelyInvisible;
+				PRODUCT_NAME = "Absolutely Invisible";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		92B134367F85B80309568BB1 /* Build configuration list for PBXProject "AbsolutelyInvisible" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3D90856F401AAA33771A9297 /* Debug */,
+				532314201CB41EB3930EFFA6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B0C941D29C7509F42235FD7C /* Build configuration list for PBXNativeTarget "AbsolutelyInvisible" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E0B6E123EA77E4BE72A0915E /* Debug */,
+				6A4372864806945A5B7521AE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		2344314E41DA724C1A175C96 /* XCRemoteSwiftPackageReference "LaunchAtLogin-Modern" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sindresorhus/LaunchAtLogin-Modern";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.1.0;
+			};
+		};
+		4CE80344F79137488397064E /* XCRemoteSwiftPackageReference "Luminare" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/KrLite/Luminare.git";
+			requirement = {
+				branch = local;
+				kind = branch;
+			};
+		};
+		566A2FC662D788968DEC525A /* XCRemoteSwiftPackageReference "Defaults" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sindresorhus/Defaults";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.0.9;
+			};
+		};
+		8AFBE58BDC02D2D1AE362AD8 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/SFSafeSymbols/SFSafeSymbols";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.0.0;
+			};
+		};
+		BFD8AA26F6C52A90D5E67CEE /* XCRemoteSwiftPackageReference "TranslateKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/FlineDev/TranslateKit";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.3.0;
+			};
+		};
+		DF068456A3DC92203BFC5F40 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sindresorhus/KeyboardShortcuts.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0BA93F515598BB98A8EA294D /* LaunchAtLogin */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2344314E41DA724C1A175C96 /* XCRemoteSwiftPackageReference "LaunchAtLogin-Modern" */;
+			productName = LaunchAtLogin;
+		};
+		446F441B7EA25F3EAD43D2EB /* TranslateKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BFD8AA26F6C52A90D5E67CEE /* XCRemoteSwiftPackageReference "TranslateKit" */;
+			productName = TranslateKit;
+		};
+		4928DDCB0E8D5198FC394E2B /* SFSafeSymbols */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8AFBE58BDC02D2D1AE362AD8 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */;
+			productName = SFSafeSymbols;
+		};
+		B8BCA89B93D3F9BA8A4384C8 /* Defaults */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 566A2FC662D788968DEC525A /* XCRemoteSwiftPackageReference "Defaults" */;
+			productName = Defaults;
+		};
+		CC1EBA7836C60ACD0F56391F /* KeyboardShortcuts */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = DF068456A3DC92203BFC5F40 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */;
+			productName = KeyboardShortcuts;
+		};
+		CCC895C1C06485FF280274D1 /* Luminare */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4CE80344F79137488397064E /* XCRemoteSwiftPackageReference "Luminare" */;
+			productName = Luminare;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 66A93120C98BAA360676257B /* Project object */;
+}

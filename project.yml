@@ -1,0 +1,73 @@
+name: AbsolutelyInvisible
+options:
+  bundleIdPrefix: d.iota
+  developmentLanguage: en
+  createIntermediateGroups: true
+  defaultSourceDirectoryType: syncedFolder
+  deploymentTarget:
+    macOS: "27.0"
+  groupSortPosition: top
+  xcodeVersion: "26.3"
+settings:
+  base:
+    CLANG_ENABLE_MODULES: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+    SWIFT_VERSION: "6.0"
+packages:
+  Defaults:
+    url: https://github.com/sindresorhus/Defaults
+    from: 9.0.9
+  LaunchAtLogin:
+    url: https://github.com/sindresorhus/LaunchAtLogin-Modern
+    from: 1.1.0
+  SFSafeSymbols:
+    url: https://github.com/SFSafeSymbols/SFSafeSymbols
+    from: 7.0.0
+  TranslateKit:
+    url: https://github.com/FlineDev/TranslateKit
+    from: 1.3.0
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts.git
+    from: 3.1.0
+  Luminare:
+    url: https://github.com/KrLite/Luminare.git
+    branch: local
+targets:
+  AbsolutelyInvisible:
+    type: application
+    platform: macOS
+    productName: Absolutely Invisible
+    sources:
+      - path: AbsolutelyInvisible
+    settings:
+      base:
+        CURRENT_PROJECT_VERSION: 1
+        ENABLE_HARDENED_RUNTIME: YES
+        EXECUTABLE_NAME: AbsolutelyInvisible
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Absolutely Invisible
+        INFOPLIST_KEY_CFBundleName: Absolutely Invisible
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_LSUIElement: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        MARKETING_VERSION: 0.1.0
+        PRODUCT_BUNDLE_IDENTIFIER: d.iota.AbsolutelyInvisible
+        PRODUCT_MODULE_NAME: AbsolutelyInvisible
+        PRODUCT_NAME: Absolutely Invisible
+    dependencies:
+      - package: Defaults
+      - package: LaunchAtLogin
+      - package: SFSafeSymbols
+      - package: TranslateKit
+      - package: Luminare
+      - package: KeyboardShortcuts
+schemes:
+  AbsolutelyInvisible:
+    build:
+      targets:
+        AbsolutelyInvisible: all
+    run:
+      config: Debug
