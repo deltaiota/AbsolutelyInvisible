@@ -1,5 +1,6 @@
 import AppKit
 import KeyboardShortcuts
+import Observation
 import SFSafeSymbols
 import TranslateKit
 
@@ -27,8 +28,19 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         status = item
         model.start()
+        observeInitialAccess()
         model.configureShortcut()
         KeyboardShortcuts.onKeyDown(for: .menuSearch) { [weak self] in self?.showSearch() }
+    }
+
+    private func observeInitialAccess() {
+        guard model.state == .preparing else {
+            if model.needsAccess { settings() }
+            return
+        }
+        _ = withObservationTracking { model.state } onChange: { [weak self] in
+            Task { @MainActor in self?.observeInitialAccess() }
+        }
     }
 
     @objc private func clicked() {

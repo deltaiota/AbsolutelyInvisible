@@ -10,6 +10,28 @@ final class PresentationTests: XCTestCase {
         BarItem(id: id, name: id, processIdentifier: pid, manageable: true, visible: true, sectionID: group.id)
     }
 
+    func testFinishingOnlyCollapsesUsedGroupAndPreservesFreshNotifications() {
+        var state = Presentation()
+        var events = group
+        events.policy = .whenAppearing
+        let more = BarSection(name: "More")
+        let permanent = BarSection(name: "Pinned", policy: .always)
+        state.observe(items: [items[0]], sections: [events])
+        state.toggle(events, members: [items[0]])
+        state.toggle(more, members: [])
+        state.observe(items: items, sections: [events])
+        state.finish(events)
+        state.finish(permanent)
+        XCTAssertTrue(state.expanded(permanent))
+        XCTAssertTrue(state.expanded(more))
+        XCTAssertFalse(state.expanded(events))
+        XCTAssertEqual(state.hidden(items, sections: [events], revealing: nil, suspended: []), ["first"])
+        state.toggle(permanent, members: [])
+        state.endExpansions()
+        XCTAssertFalse(state.expanded(more))
+        XCTAssertFalse(state.expanded(permanent))
+    }
+
     func testArrivalDoesNotRestartOnRefreshAndUsesIndependentDeadlines() {
         let now = ContinuousClock.now
         var state = Presentation()

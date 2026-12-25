@@ -88,6 +88,13 @@ final class MenuAccess {
 
         func available() -> Bool { menuExtra(for: pid) != nil }
 
+        func contains(_ point: CGPoint) -> Bool {
+            guard let target = menuExtra(for: pid), let bounds = frame(of: target.element),
+                  bounds.contains(point) else { return false }
+            handle = target
+            return true
+        }
+
         func press(afterReveal: Bool) async throws {
             let deadline = ContinuousClock.now + .seconds(2)
             let system = afterReveal ? AXUIElementCreateSystemWide() : nil

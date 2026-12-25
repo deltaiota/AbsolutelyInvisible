@@ -1,0 +1,52 @@
+import AppKit
+
+@MainActor
+final class ExpansionMonitor {
+    private var token: Any?
+    private var candidates: [BarItem] = []
+    private var tracking: Task<Void, Never>?
+    var onFinished: ((BarItem) -> Void)?
+
+    func update(_ items: [BarItem]) {
+        guard !items.isEmpty, AXIsProcessTrusted() else { stop(); return }
+        guard items != candidates else { return }
+        stop()
+        candidates = items
+        token = NSEvent.addGlobalMonitorForEvents(matching: [
+            .leftMouseDown,
+            .rightMouseDown
+        ]) { [weak self] event in
+            guard let point = event.cgEvent?.location else { return }
+            MainActor.assumeIsolated { self?.clicked(point) }
+        }
+    }
+
+    func stop() {
+        if let token { NSEvent.removeMonitor(token) }
+        token = nil
+        candidates = []
+        tracking?.cancel()
+        tracking = nil
+    }
+
+    private func clicked(_ point: CGPoint) {
+        guard let main = NSScreen.screens.first else { return }
+        let location = CGPoint(x: point.x, y: main.frame.maxY - point.y)
+        guard NSScreen.screens.contains(where: {
+            $0.frame.contains(location) && location.y >= $0.frame.maxY - NSStatusBar.system.thickness - 2
+        }) else { return }
+        tracking?.cancel()
+        tracking = Task { [weak self, candidates] in
+            for item in candidates {
+                guard !Task.isCancelled else { return }
+                let target = MenuAccess.Target(pid: item.processIdentifier)
+                guard await target.contains(point) else { continue }
+                let monitor = await MenuCloseMonitor.start(pid: item.processIdentifier)
+                defer { monitor?.stop() }
+                await target.waitForClose(manual: false, trusted: true, monitor: monitor)
+                if !Task.isCancelled { self?.onFinished?(item) }
+                return
+            }
+        }
+    }
+}

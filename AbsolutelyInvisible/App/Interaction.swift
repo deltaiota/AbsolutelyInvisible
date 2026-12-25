@@ -63,6 +63,7 @@ extension Model {
         if manual { feedback(manualFeedback(item, action: action, trusted: trusted)) }
         guard tracking else { return }
         await target.waitForClose(manual: manual, trusted: trusted, monitor: monitor)
+        if !manual, !Task.isCancelled { finishExpansion(item) }
     }
 
     private func manualFeedback(_ item: BarItem, action: MenuAction, trusted: Bool) -> String? {

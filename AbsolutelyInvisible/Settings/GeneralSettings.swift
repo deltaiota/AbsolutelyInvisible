@@ -54,12 +54,21 @@ struct GeneralSettings: View {
             LuminareSection(settingsText("Permissions")) {
                 AccessRow(model: model)
                 HStack {
-                    Label(settingsText("Accessibility"), systemSymbol: .accessibility)
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text(settingsText("Accessibility"))
+                            if !trusted {
+                                Text(settingsText("Optional. Open menus and close sections after use."))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } icon: { Image(systemSymbol: .accessibility) }
                     Spacer()
                     if trusted {
                         GrantedLabel()
                     } else {
                         Button(settingsText("Open System Settings…")) {
+                            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
                             let path = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
                             if let url = URL(string: path) { NSWorkspace.shared.open(url) }
                         }
@@ -86,14 +95,20 @@ struct AccessRow: View {
     let model: Model
     var body: some View {
         HStack(spacing: 10) {
-            Label(model.error ?? settingsText("Control Center"), systemSymbol: .menubarRectangle)
-                .fixedSize(horizontal: false, vertical: true)
+            Label(
+                model.folderMismatch ? settingsText("Choose the preselected Preferences folder.") :
+                    model.state.message ?? settingsText("Control Center"),
+                systemSymbol: .menubarRectangle
+            )
+            .fixedSize(horizontal: false, vertical: true)
             Spacer()
             if model.needsAccess {
                 Button(settingsText("Choose Folder…")) { model.authorize() }
                     .buttonStyle(.bordered).fixedSize()
-            } else if model.error == nil {
+            } else if model.authorized {
                 GrantedLabel()
+            } else if model.state != .preparing {
+                Button(settingsText("Refresh")) { model.refresh() }.fixedSize()
             }
         }
         .padding(12)

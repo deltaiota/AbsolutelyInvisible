@@ -21,6 +21,18 @@ struct Presentation {
         for item in members { reset(item.id) }
     }
 
+    func isTemporaryExpansion(_ section: BarSection) -> Bool {
+        section.policy != .always && section.policy != .searchOnly && overrides[section.id] == true
+    }
+
+    mutating func finish(_ section: BarSection) {
+        if isTemporaryExpansion(section) { overrides[section.id] = nil }
+    }
+
+    mutating func endExpansions() {
+        overrides = overrides.filter { !$0.value }
+    }
+
     mutating func reset(_ id: String) {
         appeared.remove(id)
         deadlines[id] = nil

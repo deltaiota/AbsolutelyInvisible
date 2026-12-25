@@ -101,6 +101,9 @@
         }
       }
     },
+    "Allow Access": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"允许访问"}}}},
+    "Choose the preselected Preferences folder.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"请选择预先定位的 Preferences 文件夹。"}}}},
+    "Optional. Open menus and close sections after use.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"可选。用于打开菜单并在使用后收起分区。"}}}},
     "Choose Folder…": {
       "localizations": {
         "zh-Hans": {

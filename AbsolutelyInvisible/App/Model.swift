@@ -17,23 +17,14 @@ final class Model {
     var needsAccess: Bool { state == .permissionRequired }
     var error: String? { state.message ?? interactionError }
     var interactionError: String?
+    var folderMismatch = false
+    @ObservationIgnored private let expansion = ExpansionMonitor()
     var suspended: Set<String> { snapshot.released.subtracting(resuming) }
     private var resuming: Set<String> = []
     var shortcutEnabled = Defaults[.globalSearch] {
         didSet {
             Defaults[.globalSearch] = shortcutEnabled
             configureShortcut()
-        }
-    }
-
-    func configureShortcut() {
-        if shortcutEnabled {
-            if KeyboardShortcuts.getShortcut(for: .menuSearch) == nil {
-                KeyboardShortcuts.setShortcut(.init(.space, modifiers: .option), for: .menuSearch)
-            }
-            KeyboardShortcuts.enable(.menuSearch)
-        } else {
-            KeyboardShortcuts.disable(.menuSearch)
         }
     }
 
@@ -60,12 +51,13 @@ final class Model {
     private var scheduledRefresh: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
     private var deadline: ContinuousClock.Instant?
-    @ObservationIgnored private var applications: [String: NSRunningApplication] = [:]
+    @ObservationIgnored private(set) var applications: [String: NSRunningApplication] = [:]
     @ObservationIgnored private var inspectorCount = 0
     @ObservationIgnored private var icons: [pid_t: NSImage] = [:]
 
     func start() {
         access.onChange = { [weak self] in self?.rebuild() }
+        expansion.onFinished = { [weak self] in self?.finishExpansion($0) }
         presence.onRemoval = { [weak self] id, pid in
             guard let self, authorized, !stopping, !suspended.contains(id),
                   let app = applications[id], app.processIdentifier == pid, !app.isTerminated,
@@ -77,24 +69,17 @@ final class Model {
         watcher = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
             Task { @MainActor in self?.scheduleRefresh() }
         }
-        let center = NSWorkspace.shared.notificationCenter
-        center.addObserver(
-            self,
-            selector: #selector(requestRead),
-            name: NSWorkspace.didWakeNotification,
-            object: nil
-        )
-        center.addObserver(
-            self,
-            selector: #selector(deactivated(_:)),
-            name: NSWorkspace.didDeactivateApplicationNotification,
-            object: nil
-        )
+        observeWorkspace()
     }
 
-    @objc private func deactivated(_ notification: Notification) {
-        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-        if app?.bundleIdentifier == "com.apple.systempreferences" { requestRead() }
+    @objc func resumeSession() {
+        interaction?.cancel()
+        revealing = nil
+        presence.stop()
+        expansion.stop()
+        presentation.endExpansions()
+        presentation.expire(at: .now)
+        requestRead()
     }
 
     func stop() throws {
@@ -103,6 +88,7 @@ final class Model {
         revealing = nil
         do {
             try engine.restore()
+            expansion.stop()
             presence.stop()
             watcher?.invalidate()
             scheduledRefresh?.cancel()
@@ -113,20 +99,6 @@ final class Model {
             throw error
         }
     }
-
-    func authorize() {
-        let folder = URL.homeDirectory.appending(
-            path: "Library/Group Containers/group.com.apple.controlcenter/Library/Preferences"
-        )
-        let panel = NSOpenPanel()
-        panel.directoryURL = folder
-        panel.message = String(localized: "Select Control Center’s Preferences folder to manage menu bar items.")
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        guard panel.runModal() == .OK,
-              panel.url?.standardizedFileURL.path == folder.standardizedFileURL.path else { return }
-        refresh()
-    }
 }
 
 extension Model {
@@ -134,13 +106,6 @@ extension Model {
     func arrangedItems() -> [BarItem] { layout.arranged(items) }
     func expanded(_ section: BarSection) -> Bool { presentation.expanded(section) }
     func menuGroups() -> [MenuGroup] { layout.menuGroups(items) }
-
-    func menuIcon(for item: BarItem) -> NSImage? {
-        guard let app = applications[item.id], app.processIdentifier == item.processIdentifier,
-              let icon = app.icon?.copy() as? NSImage else { return nil }
-        icon.size = NSSize(width: 16, height: 16)
-        return icon
-    }
 
     func move(_ id: String, to destination: UUID?, before anchor: String? = nil) {
         let old = layout
@@ -189,9 +154,26 @@ extension Model {
         guard section.policy != .searchOnly else { return }
         let group = members(section)
         presentation.toggle(section, members: group)
+        updateExpansions()
         resume(group.map(\.id))
         scheduleExpiry()
         reconcile()
+    }
+
+    func finishExpansion(_ item: BarItem) {
+        guard let section = sections.first(where: { $0.id == item.sectionID }),
+              presentation.isTemporaryExpansion(section), items.contains(item) else { return }
+        presentation.finish(section)
+        updateExpansions()
+        reconcile()
+    }
+
+    private func updateExpansions() {
+        let groups = sections.filter { presentation.isTemporaryExpansion($0) }
+        guard !groups.isEmpty else { expansion.stop(); return }
+        expansion.update(items.filter { item in
+            item.manageable && item.visible && groups.contains { $0.id == item.sectionID }
+        })
     }
 
     func save(_ section: BarSection) {
@@ -282,7 +264,8 @@ extension Model {
 
     func requiresTracking(_ item: BarItem) -> Bool {
         guard let section = sections.first(where: { $0.id == item.sectionID }) else { return false }
-        return !item.visible || section.policy == .temporarily || section.policy == .searchOnly
+        return !item.visible || section.policy == .temporarily || section.policy == .searchOnly ||
+            presentation.isTemporaryExpansion(section)
     }
 
     private func catalog() {
@@ -322,6 +305,7 @@ extension Model {
         }
         if authorized {
             presentation.observe(items: updated, sections: sections)
+            updateExpansions()
             presence.update(items: updated, sections: sections, suspended: suspended)
             scheduleExpiry()
         }
@@ -347,6 +331,7 @@ extension Model {
         snapshot = result
         resuming.formIntersection(result.released)
         state = .ready
+        folderMismatch = false
     }
 
     private func reconcile() {
@@ -372,6 +357,7 @@ extension Model {
                     rebuild()
                 } catch {
                     state = EngineState(error)
+                    expansion.stop()
                     presence.stop()
                     if inspectorCount > 0 { catalog(); rebuild() }
                 }

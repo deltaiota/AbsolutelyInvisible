@@ -19,7 +19,13 @@ struct SettingsView: View {
     @Environment(\.luminareTitleBarHeight) private var titleBarHeight
     @Environment(\.luminareAnimation) private var animation
     @Default(.showSettingsInspector) private var showsInspector
-    @State private var tab = SettingsTab.sections
+    @State private var tab: SettingsTab
+
+    init(model: Model) {
+        self.model = model
+        _tab = State(initialValue: model.needsAccess ? .general : .sections)
+    }
+
     @State private var query = ""
     @State private var editor: BarSection?
     @State private var removing: BarSection?
@@ -179,7 +185,7 @@ private extension SettingsView {
         let unavailable = model.items.filter { !$0.manageable }
         return ScrollViewReader { proxy in
             LuminareForm {
-                if model.needsAccess || model.error != nil {
+                if model.needsAccess || model.error != nil, tab != .general {
                     LuminareSection { AccessRow(model: model) }
                 }
                 if !model.needsAccess {
