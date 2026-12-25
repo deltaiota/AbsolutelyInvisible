@@ -18,7 +18,8 @@ struct SettingsView: View {
     let model: Model
     @Environment(\.luminareTitleBarHeight) private var titleBarHeight
     @Environment(\.luminareAnimation) private var animation
-    @Default(.showSettingsInspector) private var showsInspector
+    @Default(.showSettingsInspector) private var prefersInspector
+    private var showsInspector: Bool { !model.needsAccess && prefersInspector }
     @State private var tab: SettingsTab
 
     init(model: Model) {
@@ -58,16 +59,18 @@ struct SettingsView: View {
                     tab.icon
                     Text(tab.title).font(.title2.weight(.semibold))
                     Spacer()
-                    if tab == .sections {
+                    if tab == .sections, model.needsAccess, !model.canUndoMove {
+                        newSectionButton.buttonStyle(.luminareToolbar)
+                    } else if tab == .sections {
                         LuminareToolbarButtonGroup {
                             if model.canUndoMove {
                                 headerButton(.arrowUturnBackward, settingsText("Undo Move")) { model.undoMove() }
                                     .keyboardShortcut("z", modifiers: .command)
                             }
-                            headerButton(.plus, settingsText("New Section"), action: addSection)
-                            inspectorButton
+                            newSectionButton
+                            if !model.needsAccess { inspectorButton }
                         }
-                    } else {
+                    } else if !model.needsAccess {
                         inspectorButton.buttonStyle(.luminareToolbar)
                     }
                 }
@@ -82,10 +85,8 @@ struct SettingsView: View {
                     HStack {
                         Text(settingsText("Menu Bar Icons")).font(.title2.weight(.semibold))
                         Spacer()
-                        if !model.needsAccess {
-                            LuminareSearchField(settingsText("Find an icon…"), text: $query)
-                                .frame(width: 210)
-                        }
+                        LuminareSearchField(settingsText("Find an icon…"), text: $query)
+                            .frame(width: 210)
                         headerButton(.arrowClockwise, settingsText("Refresh")) { model.refresh() }
                             .buttonStyle(.luminareToolbar)
                     }
@@ -172,10 +173,14 @@ struct SettingsView: View {
         }
     }
 
+    private var newSectionButton: some View {
+        headerButton(.plus, settingsText("New Section"), action: addSection)
+    }
+
     private var inspectorButton: some View {
         headerButton(.sidebarRight, showsInspector ? settingsText("Hide Icons") : settingsText("Show Icons")) {
             drag.active = nil
-            showsInspector.toggle()
+            prefersInspector.toggle()
         }
     }
 
@@ -192,12 +197,11 @@ private extension SettingsView {
         let unavailable = model.items.filter { !$0.manageable }
         return ScrollViewReader { proxy in
             LuminareForm {
-                if model.needsAccess || model.error != nil, tab != .general {
+                if model.error != nil, tab != .general {
                     LuminareSection { AccessRow(model: model) }
                 }
-                if !model.needsAccess {
-                    LuminareSection {
-                        strip(grouped[nil] ?? [], in: nil)
+                LuminareSection {
+                    strip(grouped[nil] ?? [], in: nil)
                     } header: {
                         Label(settingsText("Always Visible"), systemSymbol: .eye)
                             .fontWeight(.medium)
@@ -211,8 +215,8 @@ private extension SettingsView {
                         }
                     }
                     Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
-                        .font(.caption).foregroundStyle(.secondary)
                 }
+                    .font(.caption).foregroundStyle(.secondary)
                 if !unavailable.isEmpty {
                     LuminareSection(settingsText("Unavailable")) {
                         ItemStrip(

@@ -185,7 +185,10 @@ final class SearchPanel: NSPanel {
     }
 
     func present(_ model: Model, below button: NSStatusBarButton?, in frame: CGRect) {
-        let anchor = button.flatMap { $0.window?.convertToScreen($0.convert($0.bounds, to: nil)) }
+        let anchor = button.flatMap { button -> CGRect? in
+            guard let window = button.window, window.screen?.visibleFrame == frame else { return nil }
+            return window.convertToScreen(button.convert(button.bounds, to: nil))
+        }
         let center = anchor?.midX ?? frame.midX
         left = min(max(center - Self.width / 2, frame.minX + 8), frame.maxX - Self.width - 8).rounded()
         top = anchor.map { min($0.minY, frame.maxY) - 5 } ?? (frame.maxY - frame.height * 0.16).rounded()

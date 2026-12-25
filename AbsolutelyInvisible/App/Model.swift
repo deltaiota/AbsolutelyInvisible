@@ -73,6 +73,7 @@ final class Model {
     }
 
     @objc func resumeSession() {
+        scheduledRefresh?.cancel()
         interaction?.cancel()
         revealing = nil
         presence.stop()
@@ -375,6 +376,7 @@ extension Model {
     }
 
     func reveal(_ id: String?) async {
+        guard !Task.isCancelled else { return }
         revealing = id
         reconcile()
         await worker?.value
