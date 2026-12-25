@@ -55,14 +55,8 @@ struct SettingsView: View {
                     HStack(spacing: 6) {
                         if tab == .sections {
                             if model.canUndoMove {
-                                Button { model.undoMove() } label: {
-                                    Image(systemSymbol: .arrowUturnBackward).frame(width: 16, height: 16)
-                                }
-                                .keyboardShortcut("z", modifiers: .command)
-                                .luminareContentSize(aspectRatio: 1, contentMode: .fit, hasFixedHeight: true)
-                                .frame(width: 26, height: 26)
-                                .help(settingsText("Undo Move"))
-                                .accessibilityLabel(settingsText("Undo Move"))
+                                headerButton(.arrowUturnBackward, settingsText("Undo Move")) { model.undoMove() }
+                                    .keyboardShortcut("z", modifiers: .command)
                             }
                             headerButton(.plus, settingsText("New Section"), action: addSection)
                         }
@@ -172,9 +166,8 @@ struct SettingsView: View {
     }
 
     private func headerButton(_ symbol: SFSymbol, _ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemSymbol: symbol).frame(width: 16, height: 16) }
-            .luminareContentSize(aspectRatio: 1, contentMode: .fit, hasFixedHeight: true)
-            .frame(width: 26, height: 26)
+        Button(action: action) { Image(systemSymbol: symbol) }
+            .buttonStyle(.luminareToolbar)
             .help(title)
             .accessibilityLabel(title)
     }
