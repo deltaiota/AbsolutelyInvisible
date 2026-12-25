@@ -1,7 +1,7 @@
 import Foundation
 
-/// Runtime policy is separate from persisted rules. A different PID is a new appearance,
-/// while a layout change, refresh, or temporary reveal is not.
+/// An arrival can be a new process or a status item returning within the same process.
+/// A layout change, refresh or temporary reveal is not an arrival.
 struct Presentation {
     private var applications: [String: Int32]?
     private var appeared: Set<String> = []
@@ -52,6 +52,13 @@ struct Presentation {
                 break
             }
         }
+    }
+
+    mutating func armNextAppearance(_ item: BarItem, pid: Int32, sections: [BarSection]) -> Bool {
+        guard item.manageable, !item.visible, item.processIdentifier == pid, applications?[item.id] == pid,
+              sections.contains(where: { $0.id == item.sectionID && $0.policy == .whenAppearing })
+        else { return false }
+        return appeared.insert(item.id).inserted
     }
 
     mutating func expire(at now: ContinuousClock.Instant) {

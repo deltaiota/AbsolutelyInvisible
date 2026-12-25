@@ -46,6 +46,7 @@ final class Model {
     private var undo: (layout: Layout, id: String)?
     var canUndoMove: Bool { undo != nil }
     private let engine = Visibility()
+    @ObservationIgnored private let presence = MenuPresenceMonitor()
     let access = MenuAccess()
     private var snapshot = Snapshot(states: [:], owned: [])
     private var recovered = false
@@ -65,6 +66,13 @@ final class Model {
 
     func start() {
         access.onChange = { [weak self] in self?.rebuild() }
+        presence.onRemoval = { [weak self] id, pid in
+            guard let self, authorized, !stopping, !suspended.contains(id),
+                  let app = applications[id], app.processIdentifier == pid, !app.isTerminated,
+                  let item = items.first(where: { $0.id == id }),
+                  presentation.armNextAppearance(item, pid: pid, sections: sections) else { return }
+            reconcile()
+        }
         requestRead()
         watcher = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
             Task { @MainActor in self?.scheduleRefresh() }
@@ -95,6 +103,7 @@ final class Model {
         revealing = nil
         do {
             try engine.restore()
+            presence.stop()
             watcher?.invalidate()
             scheduledRefresh?.cancel()
             expiry?.cancel()
@@ -313,6 +322,7 @@ extension Model {
         }
         if authorized {
             presentation.observe(items: updated, sections: sections)
+            presence.update(items: updated, sections: sections, suspended: suspended)
             scheduleExpiry()
         }
     }
@@ -362,6 +372,7 @@ extension Model {
                     rebuild()
                 } catch {
                     state = EngineState(error)
+                    presence.stop()
                     if inspectorCount > 0 { catalog(); rebuild() }
                 }
             }

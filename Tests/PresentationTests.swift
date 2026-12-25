@@ -46,6 +46,37 @@ final class PresentationTests: XCTestCase {
         )
     }
 
+    func testRemovalArmsOnlyThatMenuUntilManuallyCollapsed() {
+        var state = Presentation()
+        var section = group
+        section.policy = .whenAppearing
+        let first = BarItem(
+            id: "first",
+            name: "first",
+            processIdentifier: 1,
+            manageable: true,
+            visible: false,
+            sectionID: section.id
+        )
+        let hidden = [first, items[1]]
+        state.observe(items: hidden, sections: [section])
+        XCTAssertFalse(state.armNextAppearance(first, pid: 5, sections: [section]))
+        XCTAssertFalse(state.armNextAppearance(first, pid: 1, sections: [group]))
+        XCTAssertFalse(state.armNextAppearance(items[0], pid: 1, sections: [section]))
+        XCTAssertTrue(state.armNextAppearance(first, pid: 1, sections: [section]))
+        XCTAssertFalse(state.armNextAppearance(first, pid: 1, sections: [section]))
+        state.observe(items: items, sections: [section])
+        XCTAssertEqual(state.hidden(items, sections: [section], revealing: nil, suspended: []), ["second"])
+        state.toggle(section, members: items)
+        state.observe(items: hidden, sections: [section])
+        XCTAssertEqual(
+            state.hidden(hidden, sections: [section], revealing: nil, suspended: []),
+            ["first", "second"]
+        )
+        state.observe(items: [], sections: [section])
+        XCTAssertFalse(state.armNextAppearance(first, pid: 1, sections: [section]))
+    }
+
     func testStartupIsNotANewAppearanceAndRelaunchIs() {
         var state = Presentation()
         var section = group
