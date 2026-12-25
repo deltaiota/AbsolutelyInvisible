@@ -7,12 +7,21 @@ final class SearchIndex {
         let section: String?
         var id: String { item.id }
 
+        fileprivate let score: Double
         fileprivate let name: Terms
         fileprivate let group: Terms?
         fileprivate let bundle: String
         fileprivate let fuzzyFields: [FuzzyField]
 
-        fileprivate init(item: BarItem, section: String?, name: Terms, group: Terms?, bundle: String) {
+        fileprivate init(
+            item: BarItem,
+            section: String?,
+            name: Terms,
+            group: Terms?,
+            bundle: String,
+            score: Double
+        ) {
+            self.score = score
             self.item = item
             self.section = section
             self.name = name
@@ -85,7 +94,6 @@ final class SearchIndex {
         let entry: Entry
         let direct: Int?
         let fuzzy: Double?
-        let order: Int
     }
 
     private static let maxFuzzyPatternLength = 32
@@ -99,13 +107,12 @@ final class SearchIndex {
     private var itemCache: [String: ItemCache] = [:]
     private var groupCache: [UUID: GroupCache] = [:]
     private var entries: [Entry] = []
-    private var recentRanks: [String: Int] = [:]
 
     func releaseResults() {
         entries.removeAll()
     }
 
-    func update(items: [BarItem], sections: [BarSection], recent: [String]) {
+    func update(items: [BarItem], sections: [BarSection], scores: [String: Double] = [:]) {
         var nextGroups: [UUID: GroupCache] = [:]
         nextGroups.reserveCapacity(sections.count)
         for section in sections {
@@ -136,20 +143,14 @@ final class SearchIndex {
                 section: group?.name,
                 name: cached.terms,
                 group: group?.terms,
-                bundle: cached.bundle
+                bundle: cached.bundle,
+                score: group?.searchOnly == true ? 0 : scores[item.id, default: 0]
             ))
-        }
-
-        var nextRecent: [String: Int] = [:]
-        nextRecent.reserveCapacity(recent.count)
-        for (rank, id) in recent.enumerated() where nextRecent[id] == nil {
-            nextRecent[id] = rank
         }
 
         groupCache = nextGroups
         itemCache = nextItems
         entries = nextEntries
-        recentRanks = nextRecent
     }
 
     func matches(_ query: String) -> [Entry] {
@@ -163,18 +164,18 @@ final class SearchIndex {
 
         var ranked: [Ranked] = []
         ranked.reserveCapacity(entries.count)
-        for (order, entry) in entries.enumerated() {
+        for entry in entries {
             let direct = entry.directRank(for: terms)
             let fuzzy = direct == nil ? fuzzyScore(entry, patterns: patterns) : nil
             if direct != nil || fuzzy != nil {
-                ranked.append(Ranked(entry: entry, direct: direct, fuzzy: fuzzy, order: order))
+                ranked.append(Ranked(entry: entry, direct: direct, fuzzy: fuzzy))
             }
         }
 
         ranked.sort { lhs, rhs in
             switch (lhs.direct, rhs.direct) {
             case let (left?, right?):
-                return left == right ? lhs.order < rhs.order : left < right
+                return left == right ? lhs.entry.score > rhs.entry.score : left < right
             case (_?, nil):
                 return true
             case (nil, _?):
@@ -182,7 +183,7 @@ final class SearchIndex {
             case (nil, nil):
                 let left = lhs.fuzzy ?? 1
                 let right = rhs.fuzzy ?? 1
-                return left == right ? lhs.order < rhs.order : left < right
+                return left == right ? lhs.entry.score > rhs.entry.score : left < right
             }
         }
         return ranked.map(\.entry)
@@ -192,20 +193,10 @@ final class SearchIndex {
         entries.lazy.filter { entry in
             guard let group = entry.item.sectionID else { return true }
             return self.groupCache[group]?.searchOnly != true
-        }.enumerated().sorted { lhs, rhs in
-            let left = emptyRank(lhs.element, order: lhs.offset)
-            let right = emptyRank(rhs.element, order: rhs.offset)
-            return left.group == right.group
-                ? left.order < right.order
-                : left.group < right.group
-        }.map(\.element)
-    }
-
-    private func emptyRank(_ entry: Entry, order: Int) -> (group: Int, order: Int) {
-        if !entry.item.visible, let rank = recentRanks[entry.id] {
-            return (0, rank)
+        }.sorted { lhs, rhs in
+            if lhs.item.visible != rhs.item.visible { return !lhs.item.visible }
+            return lhs.score > rhs.score
         }
-        return entry.item.visible ? (2, order) : (1, order)
     }
 
     private func fuzzyScore(_ entry: Entry, patterns: [Fuse.Pattern]) -> Double? {

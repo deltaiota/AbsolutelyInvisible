@@ -83,6 +83,7 @@ targets:
       - path: AbsolutelyInvisible/App/Sections.swift
       - path: AbsolutelyInvisible/App/Presentation.swift
       - path: AbsolutelyInvisible/Search/SearchIndex.swift
+      - path: AbsolutelyInvisible/Search/MenuUsage.swift
       - path: AbsolutelyInvisible/Engine/SwitchStore.swift
       - path: AbsolutelyInvisible/Engine/ControlCenterPreferences.swift
       - path: AbsolutelyInvisible/App/Visibility.swift

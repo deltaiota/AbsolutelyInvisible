@@ -17,6 +17,7 @@
 		95B0D7A2E62D53ABBFD0A1CB /* Visibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AE40C84CBB195255CFBD8F6 /* Visibility.swift */; };
 		9BAA18026E70216D6B1C49E3 /* Sections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9E42557F9235B5C400D0B2 /* Sections.swift */; };
 		A2915B59E5E963AD54C6C41D /* Fuse in Frameworks */ = {isa = PBXBuildFile; productRef = C2554778FA87F28994DA7879 /* Fuse */; };
+		B4DF9E2386924FE7B9BAFA4A /* MenuUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6C1A334E6DB0116C8CD00E0 /* MenuUsage.swift */; };
 		C6F3682A8DDAFBCAEA93A3C6 /* LaunchAtLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 0BA93F515598BB98A8EA294D /* LaunchAtLogin */; };
 		CCE0AFFB49D8F6251CD1728C /* Luminare in Frameworks */ = {isa = PBXBuildFile; productRef = CCC895C1C06485FF280274D1 /* Luminare */; };
 		D124D76BFB154E2E8A2BB346 /* SFSafeSymbols in Frameworks */ = {isa = PBXBuildFile; productRef = 4928DDCB0E8D5198FC394E2B /* SFSafeSymbols */; };
@@ -30,6 +31,7 @@
 		4AE40C84CBB195255CFBD8F6 /* Visibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Visibility.swift; sourceTree = "<group>"; };
 		5415DF845EBBBA8E2CC9B414 /* SwitchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitchStore.swift; sourceTree = "<group>"; };
 		803A9D2099A84C84FF0BAC9D /* Presentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presentation.swift; sourceTree = "<group>"; };
+		A6C1A334E6DB0116C8CD00E0 /* MenuUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuUsage.swift; sourceTree = "<group>"; };
 		AA277ADFCA43950C57309265 /* ControlCenterPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlCenterPreferences.swift; sourceTree = "<group>"; };
 		C2F81CFF9DB27A24BA97BACB /* AbsolutelyInvisibleTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AbsolutelyInvisibleTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C3B6E257CB7C47A6A0E5A1ED /* Absolutely Invisible.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Absolutely Invisible.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -105,6 +107,7 @@
 		5B83A152407185C877354BA0 /* Search */ = {
 			isa = PBXGroup;
 			children = (
+				A6C1A334E6DB0116C8CD00E0 /* MenuUsage.swift */,
 				3ABE222070CB24293D64097B /* SearchIndex.swift */,
 			);
 			path = Search;
@@ -266,6 +269,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				406497D3D65624233D3CC2A7 /* ControlCenterPreferences.swift in Sources */,
+				B4DF9E2386924FE7B9BAFA4A /* MenuUsage.swift in Sources */,
 				1716677D77BD65FBCCDA248C /* Presentation.swift in Sources */,
 				333113401FB289BD0FD6A9D2 /* SearchIndex.swift in Sources */,
 				9BAA18026E70216D6B1C49E3 /* Sections.swift in Sources */,

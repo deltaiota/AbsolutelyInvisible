@@ -1,6 +1,5 @@
 import AppKit
 import Carbon.HIToolbox
-import Defaults
 import Observation
 import SwiftUI
 
@@ -29,7 +28,7 @@ final class SearchController {
         panel.present(model, below: button, in: screen.visibleFrame)
     }
 
-    fileprivate func activate(_ item: BarItem, action: Model.MenuAction, model: Model, frame: NSRect) {
+    fileprivate func activate(_ item: BarItem, action: Model.MenuAction, session: SearchSession, frame: NSRect) {
         noticeFrame = NSRect(x: frame.minX, y: frame.maxY - 60, width: frame.width, height: 60)
         let current = request
         if action == .open {
@@ -39,11 +38,12 @@ final class SearchController {
                 self?.showNotice(String(localized: "Opening \(item.name)…"))
             }
         }
-        model.open(item, action: action, fromSearch: true) { [weak self] message in
-            guard let self, current == request else { return }
-            clearNotice()
-            if let message { showNotice(message) }
-        }
+        session.model
+            .open(item, action: action, fromSearch: true, context: session.context) { [weak self] message in
+                guard let self, current == request else { return }
+                clearNotice()
+                if let message { showNotice(message) }
+            }
     }
 
     private func clearNotice() {
@@ -84,6 +84,8 @@ final class SearchSession {
     let model: Model
     private weak var panel: SearchPanel?
     private let index: SearchIndex
+    fileprivate let context: String?
+    private let scores: [String: Double]
     private(set) var results: [SearchIndex.Entry]
     private(set) var selectedID: String?
     @ObservationIgnored private var lastPointer = NSEvent.mouseLocation
@@ -98,7 +100,9 @@ final class SearchSession {
         self.model = model
         self.panel = panel
         let index = panel.index
-        index.update(items: model.arrangedItems(), sections: model.sections, recent: Defaults[.recentMenus])
+        self.context = model.searchContext()
+        self.scores = model.usage.scores(context: context)
+        index.update(items: model.arrangedItems(), sections: model.sections, scores: scores)
         self.index = index
         self.results = index.matches("")
         self.selectedID = results.first?.id
@@ -106,7 +110,7 @@ final class SearchSession {
 
     func refresh() {
         guard panel?.isVisible == true else { return }
-        index.update(items: model.arrangedItems(), sections: model.sections, recent: Defaults[.recentMenus])
+        index.update(items: model.arrangedItems(), sections: model.sections, scores: scores)
         filter(keeping: selectedID)
     }
 
@@ -141,7 +145,7 @@ final class SearchSession {
               let current = model.items.first(where: { $0.id == item.id }),
               !model.isSearchOnly(current) || (action != .pin && !query.isEmpty) else { return }
         panel.orderOut(nil)
-        panel.controller?.activate(current, action: action, model: model, frame: panel.frame)
+        panel.controller?.activate(current, action: action, session: self, frame: panel.frame)
     }
 }
 

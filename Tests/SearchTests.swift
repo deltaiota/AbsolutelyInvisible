@@ -10,7 +10,7 @@ final class SearchTests: XCTestCase {
                 item("com.example.Calendar", "Calendar")
             ],
             sections: [utilities],
-            recent: []
+            scores: [:]
         )
 
         XCTAssertEqual(index.matches("spotligt").first?.id, "com.apple.Spotlight")
@@ -26,7 +26,7 @@ final class SearchTests: XCTestCase {
                 item("com.example.settings", "Réglages")
             ],
             sections: [],
-            recent: []
+            scores: [:]
         )
 
         XCTAssertEqual(index.matches("weixn").first?.id, "com.example.wechat")
@@ -43,7 +43,7 @@ final class SearchTests: XCTestCase {
                 item("exact", "Calendar")
             ],
             sections: [],
-            recent: []
+            scores: [:]
         )
 
         XCTAssertEqual(index.matches("calendar").map(\.id), ["exact", "prefix", "typo"])
@@ -58,7 +58,7 @@ final class SearchTests: XCTestCase {
                 item("first.lexically", "Beta", section: tools.id)
             ],
             sections: [tools],
-            recent: []
+            scores: [:]
         )
 
         XCTAssertEqual(index.matches("tools").map(\.id), ["second.lexically", "first.lexically"])
@@ -75,7 +75,7 @@ final class SearchTests: XCTestCase {
                 item("visible-d", "Visible D", visible: true)
             ],
             sections: [],
-            recent: ["hidden-c", "visible-a", "hidden-b", "hidden-c"]
+            scores: MenuUsage(recent: ["hidden-c", "visible-a", "hidden-b", "hidden-c"]).scores(context: nil)
         )
 
         let expected = ["hidden-c", "hidden-b", "hidden-e", "visible-a", "visible-d"]
@@ -87,13 +87,13 @@ final class SearchTests: XCTestCase {
         var group = BarSection(name: "Projects", policy: .searchOnly)
         let index = SearchIndex()
         let items = [item("private", "Calendar", section: group.id), item("regular", "Mail")]
-        index.update(items: items, sections: [group], recent: ["private"])
+        index.update(items: items, sections: [group], scores: ["private": 100])
         XCTAssertEqual(index.matches("").map(\.id), ["regular"])
         XCTAssertEqual(index.matches(" — ").map(\.id), ["regular"])
         XCTAssertEqual(index.matches("calendar").first?.id, "private")
         XCTAssertEqual(index.matches("projects").first?.id, "private")
         group.policy = .onDemand
-        index.update(items: items, sections: [group], recent: [])
+        index.update(items: items, sections: [group])
         XCTAssertEqual(index.matches("").map(\.id), ["private", "regular"])
     }
 
@@ -107,7 +107,7 @@ final class SearchTests: XCTestCase {
                 item("other", "Other", visible: false)
             ],
             sections: [BarSection(id: workID, name: "Work")],
-            recent: []
+            scores: [:]
         )
         XCTAssertEqual(index.matches("mercury").first?.id, "app")
         XCTAssertEqual(index.matches("work").first?.id, "app")
@@ -118,7 +118,7 @@ final class SearchTests: XCTestCase {
                 item("other", "Other", visible: true)
             ],
             sections: [BarSection(id: focusID, name: "Focus")],
-            recent: ["app"]
+            scores: ["app": 1]
         )
 
         XCTAssertTrue(index.matches("mercury").isEmpty)
@@ -131,11 +131,52 @@ final class SearchTests: XCTestCase {
     func testLongQueriesUseSafeLiteralMatchingWithoutEnteringFuseBitMasks() {
         let longName = String(repeating: "a", count: 96)
         let index = SearchIndex()
-        index.update(items: [item("long", longName)], sections: [], recent: [])
+        index.update(items: [item("long", longName)], sections: [])
 
         XCTAssertEqual(index.matches(longName).map(\.id), ["long"])
         XCTAssertEqual(index.matches(String(repeating: "a", count: 64)).map(\.id), ["long"])
         XCTAssertTrue(index.matches(String(repeating: "z", count: 96)).isEmpty)
+    }
+
+    func testContextChangesTiesWithoutOverridingLiteralMatchesOrVisibility() {
+        let index = SearchIndex()
+        let items = [item("vm", "Docker VM", visible: false), item("hub", "Docker Hub", visible: false),
+                     item("app", "Docker")]
+        var usage = MenuUsage()
+        usage.record("vm", context: "xcode")
+        usage.record("hub", context: "safari")
+        usage.record("hub", context: "safari")
+        index.update(items: items, sections: [], scores: usage.scores(context: "xcode"))
+        XCTAssertEqual(index.matches("").map(\.id), ["vm", "hub", "app"])
+        XCTAssertEqual(index.matches("docker").map(\.id), ["app", "vm", "hub"])
+        index.update(items: items, sections: [], scores: usage.scores(context: "safari"))
+        XCTAssertEqual(index.matches("").first?.id, "hub")
+        XCTAssertEqual(index.matches("docker").map(\.id), ["app", "hub", "vm"])
+    }
+
+    func testPastHabitsFadeAndExcludedTargetsAreForgottenAcrossRelaunch() throws {
+        let now = Date.now
+        var usage = MenuUsage()
+        for _ in 0 ..< 8 { usage.record("old", context: "work", now: now.addingTimeInterval(-28 * 86400)) }
+        usage.record("new", context: "work", now: now)
+        let scores = usage.scores(context: "work", now: now)
+        XCTAssertGreaterThan(try XCTUnwrap(scores["new"]), try XCTUnwrap(scores["old"]))
+        XCTAssertEqual(usage.scores(context: nil, now: now.addingTimeInterval(7 * 86400))["new"], 0.5)
+        XCTAssertTrue(usage.forget(["old"]))
+        var restored = try JSONDecoder().decode(MenuUsage.self, from: JSONEncoder().encode(usage))
+        XCTAssertEqual(restored.scores(context: "work", now: now), ["new": 4])
+        XCTAssertTrue(restored.forget(["work"]))
+        XCTAssertTrue(restored.scores(context: nil).isEmpty)
+    }
+
+    func testUsageBoundAndExpiryRetainOnlyRecentAssociations() {
+        let now = Date.now
+        var usage = MenuUsage()
+        for index in 0 ... 128 { usage.record("item-\(index)", context: nil, now: now) }
+        let scores = usage.scores(context: nil, now: now)
+        XCTAssertNil(scores["item-0"])
+        XCTAssertEqual(scores["item-128"], 1)
+        XCTAssertTrue(usage.scores(context: nil, now: now.addingTimeInterval(56 * 86400)).isEmpty)
     }
 
     private func item(

@@ -42,6 +42,7 @@ final class Model {
     } ?? Layout()
     var sections: [BarSection] { layout.sections }
     private var presentation = Presentation()
+    @ObservationIgnored var usage = MenuUsage.load()
     private var undo: (layout: Layout, id: String)?
     var canUndoMove: Bool { undo != nil }
     private let engine = Visibility()
@@ -213,6 +214,7 @@ extension Model {
 
     private func update() {
         Defaults[.layout] = try? JSONEncoder().encode(layout)
+        forgetExcludedUsage()
         for item in items where item.sectionID != layout.section(for: item.id, name: item.name) {
             presentation.reset(item.id)
         }
@@ -305,7 +307,10 @@ extension Model {
             ))
         }
         updated.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        if items != updated { items = updated }
+        if items != updated {
+            items = updated
+            forgetExcludedUsage()
+        }
         if authorized {
             presentation.observe(items: updated, sections: sections)
             scheduleExpiry()

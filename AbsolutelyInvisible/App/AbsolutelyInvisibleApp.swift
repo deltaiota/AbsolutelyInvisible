@@ -152,6 +152,6 @@ private extension AbsolutelyInvisibleApp {
         guard let selected = item.representedObject as? BarItem,
               let current = model.items.first(where: { $0.id == selected.id }),
               current.processIdentifier == selected.processIdentifier else { return }
-        model.open(current, action: current.visible ? .open : .reveal)
+        model.open(current, action: current.visible ? .open : .reveal, context: model.searchContext())
     }
 }
