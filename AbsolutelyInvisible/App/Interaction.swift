@@ -37,6 +37,10 @@ extension Model {
         _ item: BarItem, target: MenuAccess.Target, action: MenuAction, feedback: (String?) -> Void
     ) async {
         let trusted = AXIsProcessTrusted()
+        let tracking = requiresTracking(item)
+        let monitor = tracking && trusted ? await MenuCloseMonitor.start(pid: item.processIdentifier) : nil
+        defer { monitor?.stop() }
+        guard !Task.isCancelled else { return }
         var manual = action == .reveal || !trusted
         if !manual {
             do {
@@ -51,8 +55,8 @@ extension Model {
             }
         }
         if manual { feedback(manualFeedback(item, action: action, trusted: trusted)) }
-        guard requiresTracking(item) else { return }
-        await target.waitForClose(manual: manual, trusted: trusted)
+        guard tracking else { return }
+        await target.waitForClose(manual: manual, trusted: trusted, monitor: monitor)
     }
 
     private func manualFeedback(_ item: BarItem, action: MenuAction, trusted: Bool) -> String? {

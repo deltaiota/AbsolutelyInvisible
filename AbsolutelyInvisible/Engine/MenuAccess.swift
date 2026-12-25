@@ -128,7 +128,7 @@ final class MenuAccess {
             return CFEqual(hit, element)
         }
 
-        func waitForClose(manual: Bool, trusted: Bool) async {
+        func waitForClose(manual: Bool, trusted: Bool, monitor: MenuCloseMonitor?) async {
             if manual {
                 try? await Task.sleep(for: .seconds(10), tolerance: .milliseconds(200))
                 guard !Task.isCancelled else { return }
@@ -143,8 +143,22 @@ final class MenuAccess {
                 } else if manual || tracking || ContinuousClock.now >= deadline {
                     return
                 }
-                try? await Task.sleep(for: .milliseconds(tracking ? 220 : 75), tolerance: .milliseconds(30))
+                if await MenuCloseMonitor.wait(monitor, tracking: tracking) {
+                    guard await remainsOpenAfterClose() else { return }
+                    tracking = true
+                }
             }
+        }
+
+        private func remainsOpenAfterClose() async -> Bool {
+            // AXMenuClosed precedes the end of the fade. Only recheck quickly during that
+            // transition; a parent menu surviving a submenu close still needs tracking.
+            let deadline = ContinuousClock.now + .milliseconds(200)
+            while !Task.isCancelled, interacting() {
+                if ContinuousClock.now >= deadline { return true }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return false
         }
 
         private func interacting() -> Bool {
