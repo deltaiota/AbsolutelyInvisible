@@ -82,6 +82,10 @@ struct SettingsView: View {
                     HStack {
                         Text(settingsText("Menu Bar Icons")).font(.title2.weight(.semibold))
                         Spacer()
+                        if !model.needsAccess {
+                            LuminareSearchField(settingsText("Find an icon…"), text: $query)
+                                .frame(width: 210)
+                        }
                         headerButton(.arrowClockwise, settingsText("Refresh")) { model.refresh() }
                             .buttonStyle(.luminareToolbar)
                     }
@@ -192,8 +196,6 @@ private extension SettingsView {
                     LuminareSection { AccessRow(model: model) }
                 }
                 if !model.needsAccess {
-                    LuminareSearchField(settingsText("Find an icon…"), text: $query)
-                        .luminareRoundingBehavior(top: true, bottom: true)
                     LuminareSection {
                         strip(grouped[nil] ?? [], in: nil)
                     } header: {
