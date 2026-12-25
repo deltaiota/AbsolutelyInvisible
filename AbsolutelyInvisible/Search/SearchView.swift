@@ -67,6 +67,8 @@ struct SearchView: View {
                 } else {
                     Text(String(localized: "No menu bar apps", table: "Search"))
                 }
+            } else if session.query.isEmpty {
+                Text(String(localized: "Search apps or sections", table: "Search"))
             } else {
                 Text(String(localized: "No matches", table: "Search"))
             }
@@ -110,13 +112,15 @@ struct SearchView: View {
             if item.manageable {
                 Button(String(localized: "Show Temporarily")) { session.open(item, action: .reveal) }
                     .keyboardShortcut(.return, modifiers: .option)
-                Button(
-                    session.model
-                        .isPinned(item) ? String(localized: "Unpin") : String(localized: "Pin Visible")
-                ) {
-                    session.open(item, action: .pin)
+                if !session.model.isSearchOnly(item) {
+                    Button(
+                        session.model
+                            .isPinned(item) ? String(localized: "Unpin") : String(localized: "Pin Visible")
+                    ) {
+                        session.open(item, action: .pin)
+                    }
+                    .keyboardShortcut(.return, modifiers: .command)
                 }
-                .keyboardShortcut(.return, modifiers: .command)
             }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])

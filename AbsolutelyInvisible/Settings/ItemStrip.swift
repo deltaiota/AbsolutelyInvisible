@@ -109,24 +109,33 @@ struct ItemStrip: View {
         let matches = query.isEmpty || item.name.localizedStandardContains(query) || item.id
             .localizedStandardContains(query)
         let suspended = model.suspended.contains(item.id)
-        return Button { model.open(item) } label: {
-            StripIcon(icon: model.icon(for: item))
-                .frame(width: 42, height: 42)
-                .background {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(hovered == item.id ? Color.primary.opacity(0.08) : .clear)
+        let searchOnly = model.isSearchOnly(item)
+        let label = StripIcon(icon: model.icon(for: item))
+            .frame(width: 42, height: 42)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(hovered == item.id ? Color.primary.opacity(0.08) : .clear)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if suspended {
+                    Image(systemSymbol: .exclamationmarkTriangleFill)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.yellow)
+                        .shadow(color: .black.opacity(0.3), radius: 1)
                 }
-                .overlay(alignment: .bottomTrailing) {
-                    if suspended {
-                        Image(systemSymbol: .exclamationmarkTriangleFill)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.yellow)
-                            .shadow(color: .black.opacity(0.3), radius: 1)
-                    }
-                }
-                .contentShape(Rectangle())
+            }
+            .contentShape(Rectangle())
+        return Group {
+            if searchOnly, item.manageable {
+                Menu { placementActions(item) } label: { label }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+            } else {
+                Button { model.open(item) } label: { label }
+                    .buttonStyle(.plain)
+                    .disabled(searchOnly)
+            }
         }
-        .buttonStyle(.plain)
         .frame(width: StripMetrics.cell, height: StripMetrics.cell)
         .opacity(matches ? 1 : 0.25)
         .onHover { inside in hovered = inside ? item.id : nil }
@@ -134,11 +143,11 @@ struct ItemStrip: View {
         .accessibilityHint(suspended ? settingsText("Changed Externally") : "")
         .help(suspended ? "\(item.name) — \(settingsText("Changed Externally"))" : item.name)
         .contextMenu {
-            Button(settingsText("Open Menu")) { model.open(item) }
-            if item.manageable {
-                Divider()
-                placementActions(item)
+            if !searchOnly {
+                Button(settingsText("Open Menu")) { model.open(item) }
+                if item.manageable { Divider() }
             }
+            if item.manageable { placementActions(item) }
         }
         .accessibilityActions {
             if item.manageable { placementActions(item) }

@@ -5,8 +5,9 @@ final class LayoutTests: XCTestCase {
     func testDefaultLayoutUsesFlexiblePolicies() {
         let layout = Layout()
 
-        XCTAssertEqual(layout.sections.map(\.policy), [.whenAppearing, .onDemand])
-        XCTAssertEqual(layout.sections.map(\.duration), [15, 15])
+        XCTAssertEqual(layout.sections.map(\.policy), [.whenAppearing, .onDemand, .searchOnly])
+        XCTAssertEqual(layout.sections[1].name, String(localized: "More"))
+        XCTAssertEqual(layout.sections[2].name, String(localized: "Always Invisible"))
     }
 
     func testLegacySectionsMigrateDisplayPolicy() throws {
@@ -28,13 +29,19 @@ final class LayoutTests: XCTestCase {
 
         let layout = try JSONDecoder().decode(Layout.self, from: data)
 
-        XCTAssertEqual(layout.sections.map(\.policy), [.always, .whenAppearing, .onDemand])
-        XCTAssertEqual(layout.sections.map(\.duration), [15, 15, 15])
+        XCTAssertEqual(layout.sections.map(\.policy), [.always, .whenAppearing, .onDemand, .searchOnly])
+        XCTAssertEqual(layout.sections[2].name, "Demand")
         XCTAssertEqual(layout.sections[1].rule, "notice")
     }
 
     func testCurrentSectionRoundTripsStringPolicyAndDuration() throws {
-        let original = BarSection(name: "Temporary", rule: "sync", policy: .temporarily, duration: 30)
+        let original = BarSection(
+            name: "Temporary",
+            symbol: "bolt",
+            rule: "sync",
+            policy: .temporarily,
+            duration: 30
+        )
 
         let data = try JSONEncoder().encode(original)
         let encoded = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -44,6 +51,42 @@ final class LayoutTests: XCTestCase {
         XCTAssertNil(encoded["collapsed"])
         XCTAssertNil(encoded["transient"])
         XCTAssertEqual(decoded, original)
+    }
+
+    func testMigrationPreservesAssignmentsAndDoesNotRecreateDeletedSection() throws {
+        let data = Data(#"""
+        {"sections":[{"name":"通知","policy":"whenAppearing"},
+         {"name":"工具","id":"00000000-0000-0000-0000-000000000010","policy":"onDemand"},
+         {"name":"Tools","rule":"custom"}],"pinned":[],
+         "assignments":{"app":"00000000-0000-0000-0000-000000000010"}}
+        """#.utf8)
+        var layout = try JSONDecoder().decode(Layout.self, from: data)
+        XCTAssertEqual(layout.sections[1].name, String(localized: "More"))
+        XCTAssertEqual(layout.section(for: "app", name: "App"), layout.sections[1].id)
+        XCTAssertEqual(layout.sections[2].name, "Tools")
+        let invisible = try XCTUnwrap(layout.sections.first { $0.policy == .searchOnly })
+        layout.remove(invisible)
+        let restored = try JSONDecoder().decode(Layout.self, from: JSONEncoder().encode(layout))
+        XCTAssertEqual(restored.sections, layout.sections)
+    }
+
+    func testMenuOmitsSearchOnlyAndEmptyGroupsAndRespectsUserOrdering() {
+        var layout = Layout()
+        let normal = layout.sections[1].id
+        func item(_ id: String, _ section: UUID?) -> BarItem {
+            BarItem(id: id, name: id, processIdentifier: 1, manageable: true, visible: false, sectionID: section)
+        }
+        let items = [
+            item("secret", layout.sections[2].id),
+            item("one", normal),
+            item("two", normal),
+            item("pinned", nil)
+        ]
+        layout.move("two", to: normal, before: "one", in: items)
+        let groups = layout.menuGroups(items)
+        XCTAssertEqual(groups.map { $0.items.map(\.id) }, [["pinned"], ["two", "one"]])
+        layout.sections[1].policy = .searchOnly
+        XCTAssertEqual(layout.menuGroups(items).flatMap(\.items).map(\.id), ["pinned"])
     }
 
     func testManualPlacementAndPinningTakePriorityOverRules() {

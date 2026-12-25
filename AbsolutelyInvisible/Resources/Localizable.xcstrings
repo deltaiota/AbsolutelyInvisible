@@ -91,12 +91,22 @@
         }
       }
     },
-    "Tools": {
+    "Always Invisible": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工具"
+            "value": "始终隐身"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多"
           }
         }
       }

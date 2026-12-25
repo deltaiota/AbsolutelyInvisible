@@ -6,7 +6,11 @@ extension Model {
         case open, reveal, pin
     }
 
-    func open(_ item: BarItem, action: MenuAction = .open, feedback: @escaping (String?) -> Void = { _ in }) {
+    func open(
+        _ item: BarItem, action: MenuAction = .open, fromSearch: Bool = false,
+        feedback: @escaping (String?) -> Void = { _ in }
+    ) {
+        guard !isSearchOnly(item) || (fromSearch && action != .pin) else { return }
         guard action == .open || (item.manageable && authorized) else {
             feedback(error ?? String(localized: "This item cannot be managed."))
             return
@@ -47,7 +51,7 @@ extension Model {
                 try await target.press(afterReveal: !item.visible)
                 guard !Task.isCancelled else { return }
                 feedback(nil)
-                remember(item.id)
+                if !isSearchOnly(item) { remember(item.id) }
             } catch {
                 guard !Task.isCancelled else { return }
                 manual = true

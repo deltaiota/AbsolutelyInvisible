@@ -11,10 +11,11 @@ struct Presentation {
     var nextExpiry: ContinuousClock.Instant? { deadlines.values.min() }
 
     func expanded(_ section: BarSection) -> Bool {
-        overrides[section.id] ?? (section.policy == .always)
+        section.policy != .searchOnly && (overrides[section.id] ?? (section.policy == .always))
     }
 
     mutating func toggle(_ section: BarSection, members: [BarItem]) {
+        guard section.policy != .searchOnly else { return }
         let active = members.contains { appeared.contains($0.id) || deadlines[$0.id] != nil }
         overrides[section.id] = !(expanded(section) || active)
         for item in members { reset(item.id) }
@@ -47,7 +48,7 @@ struct Presentation {
                 appeared.insert(item.id)
             case .temporarily:
                 deadlines[item.id] = now.advanced(by: .seconds(max(1, section.duration)))
-            case .always, .onDemand:
+            case .always, .onDemand, .searchOnly:
                 break
             }
         }
@@ -63,11 +64,14 @@ struct Presentation {
         revealing: String?,
         suspended: Set<String>
     ) -> Set<String> {
-        let collapsed = Set(sections.filter { !expanded($0) }.map(\.id))
+        let collapsed = Dictionary(uniqueKeysWithValues: sections.lazy.filter { !expanded($0) }.map { (
+            $0.id,
+            $0.policy
+        ) })
         return Set(items.compactMap { item in
             guard item.manageable, item.id != revealing, !suspended.contains(item.id),
-                  let group = item.sectionID, collapsed.contains(group),
-                  !appeared.contains(item.id), deadlines[item.id] == nil else { return nil }
+                  let group = item.sectionID, let policy = collapsed[group] else { return nil }
+            if policy != .searchOnly, appeared.contains(item.id) || deadlines[item.id] != nil { return nil }
             return item.id
         })
     }

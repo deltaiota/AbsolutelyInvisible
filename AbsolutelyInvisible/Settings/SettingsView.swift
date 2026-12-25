@@ -195,7 +195,7 @@ private extension SettingsView {
                         LuminareSection {
                             strip(grouped[section.id] ?? [], in: section.id)
                         } header: {
-                            Label(section.name, systemSymbol: model.expanded(section) ? .eye : .eyeSlash)
+                            Label(section.name, systemImage: section.symbol)
                                 .fontWeight(.medium).lineLimit(1)
                         }
                     }
@@ -237,7 +237,7 @@ private extension SettingsView {
 
     private func sectionHeader(_ section: BarSection) -> some View {
         HStack(spacing: 8) {
-            Image(systemSymbol: policySymbol(section.policy))
+            SectionIconPicker(section: section, model: model)
             if editingName == section.id {
                 TextField(settingsText("Section Name"), text: $nameDraft)
                     .textFieldStyle(.plain)
@@ -330,15 +330,7 @@ private extension SettingsView {
         case .onDemand: settingsText("On Demand")
         case .whenAppearing: settingsText("When Appearing")
         case .temporarily: settingsText("Temporarily")
-        }
-    }
-
-    private func policySymbol(_ policy: DisplayPolicy) -> SFSymbol {
-        switch policy {
-        case .always: .eye
-        case .onDemand: .eyeSlash
-        case .whenAppearing: .bell
-        case .temporarily: .timer
+        case .searchOnly: settingsText("Search Only")
         }
     }
 

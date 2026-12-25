@@ -56,6 +56,7 @@ final class SearchIndex {
     private struct GroupCache {
         let name: String
         let terms: Terms
+        let searchOnly: Bool
     }
 
     fileprivate struct Terms {
@@ -108,11 +109,13 @@ final class SearchIndex {
         var nextGroups: [UUID: GroupCache] = [:]
         nextGroups.reserveCapacity(sections.count)
         for section in sections {
-            if let cached = groupCache[section.id], cached.name == section.name {
-                nextGroups[section.id] = cached
-            } else {
-                nextGroups[section.id] = GroupCache(name: section.name, terms: Terms(section.name))
-            }
+            let cached = groupCache[section.id]
+            let terms = cached.flatMap { $0.name == section.name ? $0.terms : nil } ?? Terms(section.name)
+            nextGroups[section.id] = GroupCache(
+                name: section.name,
+                terms: terms,
+                searchOnly: section.policy == .searchOnly
+            )
         }
 
         var nextItems: [String: ItemCache] = [:]
@@ -186,7 +189,10 @@ final class SearchIndex {
     }
 
     private func emptyQueryEntries() -> [Entry] {
-        entries.enumerated().sorted { lhs, rhs in
+        entries.lazy.filter { entry in
+            guard let group = entry.item.sectionID else { return true }
+            return self.groupCache[group]?.searchOnly != true
+        }.enumerated().sorted { lhs, rhs in
             let left = emptyRank(lhs.element, order: lhs.offset)
             let right = emptyRank(rhs.element, order: rhs.offset)
             return left.group == right.group

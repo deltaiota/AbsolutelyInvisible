@@ -123,6 +123,14 @@ extension Model {
     func members(_ section: BarSection) -> [BarItem] { items.filter { $0.sectionID == section.id } }
     func arrangedItems() -> [BarItem] { layout.arranged(items) }
     func expanded(_ section: BarSection) -> Bool { presentation.expanded(section) }
+    func menuGroups() -> [MenuGroup] { layout.menuGroups(items) }
+
+    func menuIcon(for item: BarItem) -> NSImage? {
+        guard let app = applications[item.id], app.processIdentifier == item.processIdentifier,
+              let icon = app.icon?.copy() as? NSImage else { return nil }
+        icon.size = NSSize(width: 16, height: 16)
+        return icon
+    }
 
     func move(_ id: String, to destination: UUID?, before anchor: String? = nil) {
         let old = layout
@@ -168,6 +176,7 @@ extension Model {
     func isPinned(_ item: BarItem) -> Bool { layout.pinned.contains(item.id) }
 
     func toggle(_ section: BarSection) {
+        guard section.policy != .searchOnly else { return }
         let group = members(section)
         presentation.toggle(section, members: group)
         resume(group.map(\.id))
@@ -256,9 +265,13 @@ extension Model {
         reconcile()
     }
 
+    func isSearchOnly(_ item: BarItem) -> Bool {
+        sections.contains { $0.id == item.sectionID && $0.policy == .searchOnly }
+    }
+
     func requiresTracking(_ item: BarItem) -> Bool {
         guard let section = sections.first(where: { $0.id == item.sectionID }) else { return false }
-        return !item.visible || section.policy == .temporarily
+        return !item.visible || section.policy == .temporarily || section.policy == .searchOnly
     }
 
     private func catalog() {

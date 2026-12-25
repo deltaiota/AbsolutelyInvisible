@@ -26,6 +26,26 @@ final class PresentationTests: XCTestCase {
         XCTAssertTrue(state.hidden(items, sections: [group], revealing: "first", suspended: ["second"]).isEmpty)
     }
 
+    func testSearchOnlyIgnoresToggleRelaunchAndPendingTimersButRevealsOneResult() {
+        var state = Presentation()
+        var section = group
+        state.observe(items: [], sections: [section])
+        state.observe(items: items, sections: [section])
+        section.policy = .searchOnly
+        state.toggle(section, members: items)
+        XCTAssertFalse(state.expanded(section))
+        XCTAssertEqual(
+            state.hidden(items, sections: [section], revealing: nil, suspended: []),
+            ["first", "second"]
+        )
+        state.observe(items: [item("first", pid: 5), items[1]], sections: [section])
+        XCTAssertEqual(state.hidden(items, sections: [section], revealing: "first", suspended: []), ["second"])
+        XCTAssertEqual(
+            state.hidden(items, sections: [section], revealing: nil, suspended: []),
+            ["first", "second"]
+        )
+    }
+
     func testStartupIsNotANewAppearanceAndRelaunchIs() {
         var state = Presentation()
         var section = group

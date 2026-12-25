@@ -531,6 +531,36 @@
         }
       }
     },
+    "Change Icon": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改图标"
+          }
+        }
+      }
+    },
+    "Change icon for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改“%@”的图标"
+          }
+        }
+      }
+    },
+    "Search Only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅通过搜索显示"
+          }
+        }
+      }
+    },
     "Display": {
       "localizations": {
         "zh-Hans": {

@@ -14,11 +14,13 @@ enum DisplayPolicy: String, Codable, CaseIterable {
     case onDemand
     case whenAppearing
     case temporarily
+    case searchOnly
 }
 
 struct BarSection: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String
+    var symbol: String
     var rule = ""
     var policy: DisplayPolicy = .onDemand
     var duration = 15
@@ -26,19 +28,21 @@ struct BarSection: Identifiable, Codable, Equatable {
     init(
         id: UUID = UUID(),
         name: String,
+        symbol: String = "folder",
         rule: String = "",
         policy: DisplayPolicy = .onDemand,
         duration: Int = 15
     ) {
         self.id = id
         self.name = name
+        self.symbol = symbol
         self.rule = rule
         self.policy = policy
         self.duration = duration
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, rule, policy, duration
+        case id, name, symbol, rule, policy, duration
         case collapsed, transient
     }
 
@@ -58,27 +62,85 @@ struct BarSection: Identifiable, Codable, Equatable {
         } else {
             self.policy = .onDemand
         }
+        if let symbol = try container.decodeIfPresent(String.self, forKey: .symbol) {
+            self.symbol = symbol
+        } else {
+            self.symbol = switch policy {
+            case .always: "eye"
+            case .onDemand: "folder"
+            case .whenAppearing: "bell"
+            case .temporarily: "timer"
+            case .searchOnly: "eye.slash"
+            }
+        }
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(name, forKey: .name)
+        try container.encode(symbol, forKey: .symbol)
         try container.encode(rule, forKey: .rule)
         try container.encode(policy, forKey: .policy)
         try container.encode(duration, forKey: .duration)
     }
 }
 
+struct MenuGroup {
+    let section: BarSection?
+    let items: [BarItem]
+}
+
 struct Layout: Codable {
-    var sections = [
-        BarSection(name: String(localized: "Notifications"), policy: .whenAppearing),
-        BarSection(name: String(localized: "Tools"))
-    ]
+    var sections: [BarSection]
+    private var version = 2
     var assignments: [String: UUID] = [:]
     var pinned: Set<String> = []
     /// Absent in older saved layouts. Keep positions for apps that aren't running.
     private var order: [String]?
+
+    private static var invisible: BarSection {
+        BarSection(name: String(localized: "Always Invisible"), symbol: "eye.slash", policy: .searchOnly)
+    }
+
+    init() {
+        self.sections = [
+            BarSection(name: String(localized: "Notifications"), symbol: "bell", policy: .whenAppearing),
+            BarSection(name: String(localized: "More"), symbol: "square.grid.2x2"),
+            Self.invisible
+        ]
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.sections = try container.decode([BarSection].self, forKey: .sections)
+        self.assignments = try container.decode([String: UUID].self, forKey: .assignments)
+        self.pinned = try container.decode(Set<String>.self, forKey: .pinned)
+        self.order = try container.decodeIfPresent([String].self, forKey: .order)
+        guard !container.contains(.version) else { return }
+
+        // Legacy sections had random IDs. Only rename the original, unedited preset pair.
+        if sections.count >= 2, sections[0].policy == .whenAppearing, sections[1].policy == .onDemand,
+           sections[0].rule.isEmpty, sections[1].rule.isEmpty,
+           [["Notifications", "Tools"], ["通知", "工具"]].contains(sections.prefix(2).map(\.name)) {
+            sections[1].name = String(localized: "More")
+            sections[1].symbol = "square.grid.2x2"
+        }
+        if !sections
+            .contains(where: { $0.policy == .searchOnly || ["Always Invisible", "始终隐身"].contains($0.name) }) {
+            sections.append(Self.invisible)
+        }
+    }
+
+    func menuGroups(_ items: [BarItem]) -> [MenuGroup] {
+        let grouped = Dictionary(grouping: arranged(items).filter(\.manageable), by: \.sectionID)
+        var result: [MenuGroup] = []
+        if let visible = grouped[nil] { result.append(MenuGroup(section: nil, items: visible)) }
+        for section in sections where section.policy != .searchOnly {
+            if let members = grouped[section.id] { result.append(MenuGroup(section: section, items: members)) }
+        }
+        return result
+    }
 
     func arranged(_ items: [BarItem]) -> [BarItem] {
         guard let order else { return items }

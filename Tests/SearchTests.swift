@@ -83,6 +83,20 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(index.matches(" \n— ").map(\.id), expected)
     }
 
+    func testSearchOnlyRequiresMeaningfulQueryEvenWhenRecentOrTemporarilyVisible() {
+        var group = BarSection(name: "Projects", policy: .searchOnly)
+        let index = SearchIndex()
+        let items = [item("private", "Calendar", section: group.id), item("regular", "Mail")]
+        index.update(items: items, sections: [group], recent: ["private"])
+        XCTAssertEqual(index.matches("").map(\.id), ["regular"])
+        XCTAssertEqual(index.matches(" — ").map(\.id), ["regular"])
+        XCTAssertEqual(index.matches("calendar").first?.id, "private")
+        XCTAssertEqual(index.matches("projects").first?.id, "private")
+        group.policy = .onDemand
+        index.update(items: items, sections: [group], recent: [])
+        XCTAssertEqual(index.matches("").map(\.id), ["private", "regular"])
+    }
+
     func testUpdateReflectsNameSectionAssignmentAndVisibilityEdits() {
         let workID = UUID()
         let focusID = UUID()

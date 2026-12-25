@@ -39,7 +39,7 @@ final class SearchController {
                 self?.showNotice(String(localized: "Opening \(item.name)…"))
             }
         }
-        model.open(item, action: action) { [weak self] message in
+        model.open(item, action: action, fromSearch: true) { [weak self] message in
             guard let self, current == request else { return }
             clearNotice()
             if let message { showNotice(message) }
@@ -138,7 +138,8 @@ final class SearchSession {
 
     func open(_ item: BarItem, action: Model.MenuAction = .open) {
         guard let panel, panel.isVisible,
-              let current = model.items.first(where: { $0.id == item.id }) else { return }
+              let current = model.items.first(where: { $0.id == item.id }),
+              !model.isSearchOnly(current) || (action != .pin && !query.isEmpty) else { return }
         panel.orderOut(nil)
         panel.controller?.activate(current, action: action, model: model, frame: panel.frame)
     }
