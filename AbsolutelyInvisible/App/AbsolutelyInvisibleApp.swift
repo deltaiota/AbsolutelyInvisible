@@ -59,14 +59,7 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
             return item
         }
         _ = add(String(localized: "Search Menu Bar…"), #selector(showSearch))
-        if !model.sections.isEmpty {
-            menu.addItem(.separator())
-            for section in model.sections {
-                let item = add(section.name, #selector(toggle(_:)))
-                item.representedObject = section.id
-                item.state = model.expanded(section) ? .on : .off
-            }
-        }
+        if model.authorized { addSections(to: menu) }
         menu.addItem(.separator())
         let combination = KeyboardShortcuts.getShortcut(for: .menuSearch)?.description ?? ""
         let caption = settingsText("Global Search Shortcut") + (combination.isEmpty ? "" : " (\(combination))")
@@ -84,12 +77,6 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
             keyEquivalent: "q"
         )
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY), in: button)
-    }
-
-    @objc private func toggle(_ item: NSMenuItem) {
-        guard let id = item.representedObject as? UUID,
-              let section = model.sections.first(where: { $0.id == id }) else { return }
-        model.toggle(section)
     }
 
     @objc private func checkForUpdates() {
@@ -115,5 +102,56 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: String(localized: "Quit Anyway"))
             return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
         }
+    }
+}
+
+private extension AbsolutelyInvisibleApp {
+    func addSections(to menu: NSMenu) {
+        let groups = model.menuGroups()
+        guard !groups.isEmpty else { return }
+        menu.addItem(.separator())
+        let sections = groups.compactMap(\.section)
+        for start in stride(from: 0, to: sections.count, by: 6) {
+            let row = NSMenu()
+            row.presentationStyle = .palette
+            row.selectionMode = .selectAny
+            for section in sections.dropFirst(start).prefix(6) {
+                let button = row.addItem(withTitle: section.name, action: #selector(toggle(_:)), keyEquivalent: "")
+                button.target = self
+                button.representedObject = section.id
+                button.image = NSImage(systemSymbolName: section.symbol, accessibilityDescription: section.name)
+                button.toolTip = section.name
+                button.state = model.expanded(section) ? .on : .off
+            }
+            menu.addItem(withTitle: settingsText("Sections"), action: nil, keyEquivalent: "").submenu = row
+        }
+        for group in groups {
+            let name = group.section?.name ?? settingsText("Always Visible")
+            let branch = menu.addItem(withTitle: name, action: nil, keyEquivalent: "")
+            branch.image = NSImage(systemSymbolName: group.section?.symbol ?? "eye", accessibilityDescription: nil)
+            branch.preferredImageVisibility = .visible
+            let apps = NSMenu(title: name)
+            for app in group.items {
+                let item = apps.addItem(withTitle: app.name, action: #selector(selectApp(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = app
+                item.image = model.menuIcon(for: app)
+                item.preferredImageVisibility = .visible
+            }
+            branch.submenu = apps
+        }
+    }
+
+    @objc func toggle(_ item: NSMenuItem) {
+        guard let id = item.representedObject as? UUID,
+              let section = model.sections.first(where: { $0.id == id }) else { return }
+        model.toggle(section)
+    }
+
+    @objc func selectApp(_ item: NSMenuItem) {
+        guard let selected = item.representedObject as? BarItem,
+              let current = model.items.first(where: { $0.id == selected.id }),
+              current.processIdentifier == selected.processIdentifier else { return }
+        model.open(current, action: current.visible ? .open : .reveal)
     }
 }
