@@ -58,21 +58,17 @@ struct SettingsView: View {
                     tab.icon
                     Text(tab.title).font(.title2.weight(.semibold))
                     Spacer()
-                    HStack(spacing: 6) {
-                        if tab == .sections {
+                    if tab == .sections {
+                        LuminareToolbarButtonGroup {
                             if model.canUndoMove {
                                 headerButton(.arrowUturnBackward, settingsText("Undo Move")) { model.undoMove() }
                                     .keyboardShortcut("z", modifiers: .command)
                             }
                             headerButton(.plus, settingsText("New Section"), action: addSection)
+                            inspectorButton
                         }
-                        headerButton(
-                            .sidebarRight,
-                            showsInspector ? settingsText("Hide Icons") : settingsText("Show Icons")
-                        ) {
-                            drag.active = nil
-                            showsInspector.toggle()
-                        }
+                    } else {
+                        inspectorButton.buttonStyle(.luminareToolbar)
                     }
                 }
                 .padding(.trailing, 8)
@@ -87,6 +83,7 @@ struct SettingsView: View {
                         Text(settingsText("Menu Bar Icons")).font(.title2.weight(.semibold))
                         Spacer()
                         headerButton(.arrowClockwise, settingsText("Refresh")) { model.refresh() }
+                            .buttonStyle(.luminareToolbar)
                     }
                     .padding(.trailing, 8)
                 }
@@ -171,9 +168,15 @@ struct SettingsView: View {
         }
     }
 
+    private var inspectorButton: some View {
+        headerButton(.sidebarRight, showsInspector ? settingsText("Hide Icons") : settingsText("Show Icons")) {
+            drag.active = nil
+            showsInspector.toggle()
+        }
+    }
+
     private func headerButton(_ symbol: SFSymbol, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemSymbol: symbol) }
-            .buttonStyle(.luminareToolbar)
             .help(title)
             .accessibilityLabel(title)
     }
