@@ -202,20 +202,19 @@ private extension SettingsView {
                 }
                 LuminareSection {
                     strip(grouped[nil] ?? [], in: nil)
-                    } header: {
-                        Label(settingsText("Always Visible"), systemSymbol: .eye)
-                            .fontWeight(.medium)
-                    }
-                    ForEach(model.sections) { section in
-                        LuminareSection {
-                            strip(grouped[section.id] ?? [], in: section.id)
-                        } header: {
-                            Label(section.name, systemImage: section.symbol)
-                                .fontWeight(.medium).lineLimit(1)
-                        }
-                    }
-                    Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
+                } header: {
+                    Label(settingsText("Always Visible"), systemSymbol: .eye)
+                        .fontWeight(.medium)
                 }
+                ForEach(model.sections) { section in
+                    LuminareSection {
+                        strip(grouped[section.id] ?? [], in: section.id)
+                    } header: {
+                        Label(section.name, systemImage: section.symbol)
+                            .fontWeight(.medium).lineLimit(1)
+                    }
+                }
+                Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
                     .font(.caption).foregroundStyle(.secondary)
                 if !unavailable.isEmpty {
                     LuminareSection(settingsText("Unavailable")) {
