@@ -1,0 +1,27 @@
+name: SectionPicker
+options:
+  deploymentTarget:
+    macOS: "27.0"
+targets:
+  SectionPicker:
+    type: application
+    platform: macOS
+    sources:
+      - SectionPicker.swift
+      - ../../AbsolutelyInvisible/App/Sections.swift
+      - ../../AbsolutelyInvisible/App/Presentation.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: d.iota.SectionPicker
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_DEBUG_DYLIB: NO
+        SWIFT_VERSION: "6.0"
+schemes:
+  SectionPicker:
+    build:
+      targets:
+        SectionPicker: all
+    run:
+      config: Debug

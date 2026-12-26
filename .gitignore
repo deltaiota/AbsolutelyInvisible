@@ -1,6 +1,7 @@
 .DS_Store
 .build/
 Tools/OverflowProbe/OverflowProbe.xcodeproj/
+Tools/SectionPicker/SectionPicker.xcodeproj/
 Tools/SwitchProbe/SwitchProbe.xcodeproj/
 build/
 DerivedData/
