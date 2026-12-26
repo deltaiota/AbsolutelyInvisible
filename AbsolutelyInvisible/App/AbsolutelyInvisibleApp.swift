@@ -22,7 +22,7 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let title = String(localized: "Absolutely Invisible")
-        item.button?.image = NSImage(systemSymbol: .eyeSlash, accessibilityDescription: title)
+        item.button?.image = NSImage(systemSymbol: .chevronLeft2, accessibilityDescription: title)
         item.button?
             .toolTip = String(localized: "Click to search. Drag down for sections. Right-click for options.")
         item.button?.target = self
