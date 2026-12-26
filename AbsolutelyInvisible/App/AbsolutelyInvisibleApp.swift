@@ -59,7 +59,7 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     }
 
     private func openFromButton() {
-        if !model.authorized, model.items.isEmpty {
+        if model.needsAccess || (!model.authorized && model.items.isEmpty) {
             settings()
         } else {
             search.show(model, below: status?.button)
@@ -68,7 +68,7 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
 
     @objc private func showSearch() {
         picker.cancel()
-        search.show(model)
+        if model.needsAccess { settings() } else { search.show(model) }
     }
 
     @objc private func settings() {

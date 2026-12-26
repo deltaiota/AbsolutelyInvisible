@@ -19,12 +19,13 @@ struct SettingsView: View {
     @Environment(\.luminareTitleBarHeight) private var titleBarHeight
     @Environment(\.luminareAnimation) private var animation
     @Default(.showSettingsInspector) private var prefersInspector
-    private var showsInspector: Bool { !model.needsAccess && prefersInspector }
+    private var canInspect: Bool { model.state != .preparing && !model.needsAccess }
+    private var showsInspector: Bool { canInspect && prefersInspector }
     @State private var tab: SettingsTab
 
     init(model: Model) {
         self.model = model
-        _tab = State(initialValue: model.needsAccess ? .general : .sections)
+        _tab = State(initialValue: model.authorized ? .sections : .general)
     }
 
     @State private var query = ""
@@ -59,7 +60,7 @@ struct SettingsView: View {
                     tab.icon
                     Text(tab.title).font(.title2.weight(.semibold))
                     Spacer()
-                    if tab == .sections, model.needsAccess, !model.canUndoMove {
+                    if tab == .sections, !canInspect, !model.canUndoMove {
                         newSectionButton.buttonStyle(.luminareToolbar)
                     } else if tab == .sections {
                         LuminareToolbarButtonGroup {
@@ -68,9 +69,9 @@ struct SettingsView: View {
                                     .keyboardShortcut("z", modifiers: .command)
                             }
                             newSectionButton
-                            if !model.needsAccess { inspectorButton }
+                            if canInspect { inspectorButton }
                         }
-                    } else if !model.needsAccess {
+                    } else if canInspect {
                         inspectorButton.buttonStyle(.luminareToolbar)
                     }
                 }
@@ -108,6 +109,21 @@ struct SettingsView: View {
         }
         .coordinateSpace(name: "board")
         .onExitCommand { drag.active = nil }
+        .onReceive(NotificationCenter.default.publisher(
+            for: SettingsController.showPermissions,
+            object: model
+        )) { _ in
+            tab = .general
+        }
+        .onChange(of: model.state) { previous, current in
+            if current == .permissionRequired {
+                drag.active = nil
+                tab = .general
+            } else if current == .ready, tab == .general,
+                      previous == .permissionRequired || previous == .preparing {
+                tab = .sections
+            }
+        }
         .onDisappear { drag.active = nil }
         .onChange(of: focusedName) { oldValue, newValue in
             if let oldValue, oldValue != newValue { finishRenaming(oldValue) }
@@ -168,8 +184,12 @@ private extension SettingsView {
         let unavailable = model.items.filter { !$0.manageable }
         return ScrollViewReader { proxy in
             LuminareForm {
-                if model.error != nil, tab != .general {
-                    LuminareSection { AccessRow(model: model) }
+                if tab != .general {
+                    if model.state.message != nil {
+                        LuminareSection { AccessRow(model: model) }
+                    } else if let error = model.interactionError {
+                        Text(error).font(.callout).foregroundStyle(.secondary)
+                    }
                 }
                 LuminareSection {
                     strip(grouped[nil] ?? [], in: nil)

@@ -40,7 +40,9 @@ macOS 27 or later. Absolutely Invisible manages supported app icons, not system 
 
 Download a build from [Releases](https://github.com/deltaiota/AbsolutelyInvisible/releases) when available, move Absolutely Invisible to Applications and open it.
 
-In **General → Permissions**, choose the suggested `~/Library/Preferences` folder to let the app manage icon visibility. Accessibility is optional. It lets you open menus from search and automatically collapse a section after using a menu.
+In **General → Permissions**, click **Allow Access…** next to Control Center. Keep the preselected Control Center `Preferences` folder and click **Allow Access**. Sections opens once access is verified.
+
+Accessibility is optional. It lets you open menus from search and automatically collapse a section after using a menu.
 
 ## Build from Source
 

@@ -35,6 +35,21 @@ struct GeneralSettings: View {
     @State private var trusted = AXIsProcessTrusted()
     var body: some View {
         LuminareForm {
+            LuminareSection(settingsText("Permissions")) {
+                AccessRow(model: model)
+                PermissionRow(
+                    title: settingsText("Accessibility"),
+                    symbol: .accessibility,
+                    detail: trusted ? nil : settingsText("Optional. Open menus and close sections after use.")
+                ) {
+                    if trusted {
+                        GrantedLabel()
+                    } else {
+                        Button(settingsText("Open Settings…"), action: openAccessibility)
+                            .buttonStyle(.bordered)
+                    }
+                }
+            }
             LoginItemSettings()
             LuminareSection(settingsText("Search")) {
                 LuminareToggle(settingsText("Global Search Shortcut"), isOn: Binding(
@@ -51,36 +66,41 @@ struct GeneralSettings: View {
                 }
                 .padding(10)
             }
-            LuminareSection(settingsText("Permissions")) {
-                AccessRow(model: model)
-                HStack {
-                    Label {
-                        VStack(alignment: .leading) {
-                            Text(settingsText("Accessibility"))
-                            if !trusted {
-                                Text(settingsText("Optional. Open menus and close sections after use."))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    } icon: { Image(systemSymbol: .accessibility) }
-                    Spacer()
-                    if trusted {
-                        GrantedLabel()
-                    } else {
-                        Button(settingsText("Open System Settings…")) {
-                            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-                            let path = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-                            if let url = URL(string: path) { NSWorkspace.shared.open(url) }
-                        }
-                        .buttonStyle(.bordered).fixedSize()
-                    }
-                }
-                .padding(12)
-            }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             trusted = AXIsProcessTrusted()
         }
+    }
+
+    private func openAccessibility() {
+        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        let path = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        if let url = URL(string: path) { NSWorkspace.shared.open(url) }
+    }
+}
+
+private struct PermissionRow<Action: View>: View {
+    let title: String
+    let symbol: SFSymbol
+    let detail: String?
+    @ViewBuilder let action: () -> Action
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemSymbol: symbol).frame(width: 18).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                if let detail {
+                    Text(detail)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            action().fixedSize()
+        }
+        .accessibilityElement(children: .contain)
+        .padding(12)
     }
 }
 
@@ -93,24 +113,25 @@ private struct GrantedLabel: View {
 
 struct AccessRow: View {
     let model: Model
+    private var detail: String? {
+        guard model.needsAccess else { return model.state.message }
+        return model.folderMismatch ? settingsText("Choose the preselected Preferences folder.") :
+            settingsText("Required to show and hide menu bar icons.")
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
-            Label(
-                model.folderMismatch ? settingsText("Choose the preselected Preferences folder.") :
-                    model.state.message ?? settingsText("Control Center"),
-                systemSymbol: .menubarRectangle
-            )
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            if model.needsAccess {
-                Button(settingsText("Choose Folder…")) { model.authorize() }
-                    .buttonStyle(.bordered).fixedSize()
-            } else if model.authorized {
+        PermissionRow(title: settingsText("Control Center"), symbol: .menubarRectangle, detail: detail) {
+            switch model.state {
+            case .permissionRequired:
+                Button(settingsText("Allow Access…")) { model.authorize() }
+                    .buttonStyle(.borderedProminent)
+            case .ready:
                 GrantedLabel()
-            } else if model.state != .preparing {
-                Button(settingsText("Refresh")) { model.refresh() }.fixedSize()
+            case .preparing:
+                ProgressView().controlSize(.small)
+            default:
+                Button(settingsText("Refresh")) { model.refresh() }
             }
         }
-        .padding(12)
     }
 }

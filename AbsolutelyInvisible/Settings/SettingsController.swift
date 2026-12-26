@@ -7,6 +7,7 @@ import SwiftUI
 final class SettingsController {
     static let shared = SettingsController()
 
+    static let showPermissions = Notification.Name("AbsolutelyInvisible.showPermissions")
     private var window: LuminareWindow?
     private var closeObserver: NSObjectProtocol?
 
@@ -14,6 +15,9 @@ final class SettingsController {
 
     func show(_ model: Model) {
         if window == nil { model.beginInspecting() } else { model.refresh() }
+        if model.needsAccess, window != nil {
+            NotificationCenter.default.post(name: Self.showPermissions, object: model)
+        }
         let window = window ?? makeWindow(model)
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
