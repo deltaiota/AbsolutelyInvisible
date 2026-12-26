@@ -32,6 +32,37 @@ final class PresentationTests: XCTestCase {
         XCTAssertFalse(state.expanded(permanent))
     }
 
+    func testSwitchingSearchTargetsDoesNotRearmTimedIcons() {
+        var state = Presentation()
+        let now = ContinuousClock.now
+        state.observe(items: items, sections: [group], now: now)
+        for (target, hidden) in [("first", "second"), ("second", "first"), ("first", "second")] {
+            XCTAssertEqual(state.hidden(items, sections: [group], revealing: target, suspended: []), [hidden])
+            state.observe(items: items, sections: [group], now: now + .seconds(1))
+        }
+        XCTAssertNil(state.nextExpiry)
+        XCTAssertEqual(state.hidden(items, sections: [group], revealing: nil, suspended: []), ["first", "second"])
+    }
+
+    func testWakeExpiresOldArrivalsWithoutHidingRelaunchedApps() {
+        var state = Presentation()
+        let now = ContinuousClock.now
+        state.observe(items: [], sections: [group], now: now)
+        state.observe(items: items, sections: [group], now: now)
+        let wake = now + .seconds(90)
+        state.endExpansions()
+        state.expire(at: wake)
+        let resumed = [items[0], item("second", pid: 3)]
+        state.observe(items: resumed, sections: [group], now: wake)
+        XCTAssertEqual(state.hidden(resumed, sections: [group], revealing: nil, suspended: []), ["first"])
+        XCTAssertEqual(state.nextExpiry, wake + .seconds(15))
+        state.expire(at: wake + .seconds(15))
+        XCTAssertEqual(
+            state.hidden(resumed, sections: [group], revealing: nil, suspended: []),
+            ["first", "second"]
+        )
+    }
+
     func testArrivalDoesNotRestartOnRefreshAndUsesIndependentDeadlines() {
         let now = ContinuousClock.now
         var state = Presentation()
