@@ -101,7 +101,7 @@ final class SearchSession {
         self.panel = panel
         let index = panel.index
         self.context = model.searchContext()
-        self.scores = model.usage.scores(context: context)
+        self.scores = model.usage.scores(context: context, prioritizeRecent: true)
         index.update(items: model.arrangedItems(), sections: model.sections, scores: scores)
         self.index = index
         self.results = index.matches("")
@@ -227,14 +227,23 @@ final class SearchPanel: NSPanel {
         session.model.endInspecting()
     }
 
+    private func handleReturn(_ event: NSEvent, modifiers: NSEvent.ModifierFlags, session: SearchSession) {
+        switch modifiers {
+        case []: session.submit()
+        case .option: session.submit(.reveal)
+        case .command: session.submit(.pin)
+        default: super.sendEvent(event)
+        }
+    }
+
     override func sendEvent(_ event: NSEvent) {
         // The field editor owns candidate navigation and composition until the IME commits.
         if let session, event.type == .keyDown,
            (firstResponder as? NSTextView)?.hasMarkedText() != true {
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
             if [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.keyCode)) {
-                if modifiers == .option { session.submit(.reveal); return }
-                if modifiers == .command { session.submit(.pin); return }
+                handleReturn(event, modifiers: modifiers, session: session)
+                return
             }
             guard modifiers.isEmpty else { super.sendEvent(event); return }
             switch Int(event.keyCode) {

@@ -167,6 +167,17 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(index.matches("docker").map(\.id), ["app", "hub", "vm"])
     }
 
+    func testShortTermPreferenceExpiresWithoutChangingFrequency() throws {
+        let now = Date.now
+        var usage = MenuUsage()
+        for _ in 0 ..< 2 { usage.record("usual", context: nil, now: now.addingTimeInterval(-7200)) }
+        usage.record("recent", context: nil, now: now)
+        let fresh = usage.scores(context: nil, now: now, prioritizeRecent: true)
+        XCTAssertGreaterThan(try XCTUnwrap(fresh["recent"]), try XCTUnwrap(fresh["usual"]))
+        let later = usage.scores(context: nil, now: now.addingTimeInterval(3600), prioritizeRecent: true)
+        XCTAssertLessThan(try XCTUnwrap(later["recent"]), try XCTUnwrap(later["usual"]))
+    }
+
     func testPastHabitsFadeAndExcludedTargetsAreForgottenAcrossRelaunch() throws {
         let now = Date.now
         var usage = MenuUsage()
