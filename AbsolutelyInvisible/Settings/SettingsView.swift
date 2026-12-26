@@ -133,45 +133,7 @@ struct SettingsView: View {
         LuminareForm {
             ForEach(model.sections) { section in
                 LuminareSection {
-                    HStack {
-                        Text(settingsText("Display"))
-                        Spacer()
-                        Picker(settingsText("Display"), selection: policyBinding(for: section)) {
-                            ForEach(DisplayPolicy.allCases, id: \.self) { policy in
-                                Text(policyTitle(policy)).tag(policy)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .fixedSize()
-                    }
-                    .padding(10)
-                    .luminareRoundingBehavior(
-                        top: true,
-                        bottom: section.policy != .temporarily && !section.policy.conditional
-                    )
-                    if section.policy == .foreground || section.policy == .running {
-                        foregroundApps(section)
-                    }
-                    if section.policy == .temporarily || section.policy.conditional {
-                        HStack {
-                            Text(
-                                section.policy
-                                    .conditional ? settingsText("Hide after leaving") : settingsText("Duration")
-                            )
-                            Spacer()
-                            Picker(settingsText("Duration"), selection: durationBinding(for: section)) {
-                                ForEach(durationChoices(for: section), id: \.self) { duration in
-                                    Text(durationTitle(duration)).tag(duration)
-                                }
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            .fixedSize()
-                        }
-                        .padding(10)
-                        .luminareRoundingBehavior(bottom: true)
-                    }
+                    displaySettings(section)
                 } header: {
                     sectionHeader(section)
                 }
@@ -319,50 +281,6 @@ private extension SettingsView {
             section.name = name
             model.save(section)
         }
-    }
-
-    private func policyBinding(for section: BarSection) -> Binding<DisplayPolicy> {
-        Binding(
-            get: { model.sections.first(where: { $0.id == section.id })?.policy ?? section.policy },
-            set: { policy in
-                var updated = model.sections.first(where: { $0.id == section.id }) ?? section
-                updated.policy = policy
-                model.save(updated)
-            }
-        )
-    }
-
-    private func durationBinding(for section: BarSection) -> Binding<Int> {
-        Binding(
-            get: { model.sections.first(where: { $0.id == section.id })?.duration ?? section.duration },
-            set: { duration in
-                var updated = model.sections.first(where: { $0.id == section.id }) ?? section
-                updated.duration = duration
-                model.save(updated)
-            }
-        )
-    }
-
-    private func durationChoices(for section: BarSection) -> [Int] {
-        Array(Set([5, 10, 15, 30, 60, section.duration])).sorted()
-    }
-
-    private func policyTitle(_ policy: DisplayPolicy) -> String {
-        switch policy {
-        case .always: settingsText("Always Visible")
-        case .onDemand: settingsText("On Demand")
-        case .whenAppearing: settingsText("When Appearing")
-        case .temporarily: settingsText("Temporarily")
-        case .foreground: settingsText("App in Foreground")
-        case .running: settingsText("App Running")
-        case .externalDisplay: settingsText("External Display Connected")
-        case .searchOnly: settingsText("Search Only")
-        }
-    }
-
-    private func durationTitle(_ duration: Int) -> String {
-        if duration == 60 { return settingsText("1 minute") }
-        return String.localizedStringWithFormat(settingsText("%lld seconds"), Int64(duration))
     }
 
     private func autoScroll(_ point: CGPoint?, with proxy: ScrollViewProxy) {
