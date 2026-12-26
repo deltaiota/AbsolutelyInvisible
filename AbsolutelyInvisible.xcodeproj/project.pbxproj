@@ -128,8 +128,8 @@
 		EEE1EA49D20F900D4D295788 = {
 			isa = PBXGroup;
 			children = (
-				F7F098722EF9F79D45276E00 /* AbsolutelyInvisible */,
 				D82B0B5CD8422BD873C632DF /* AbsolutelyInvisible */,
+				F7F098722EF9F79D45276E00 /* AbsolutelyInvisible */,
 				931DA2A39E2AE278DC9B042C /* Tests */,
 				05903A1BA8B3ED1A2F33F867 /* Products */,
 			);

@@ -22,7 +22,17 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let title = String(localized: "Absolutely Invisible")
-        item.button?.image = NSImage(systemSymbol: .eyeSlash, accessibilityDescription: title)
+        let mark = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
+            for (index, opacity) in [0.3, 0.6, 1.0].enumerated() {
+                NSColor.black.withAlphaComponent(opacity).setFill()
+                let rect = NSRect(x: 1 + index * 6, y: 2, width: 4, height: 12)
+                NSBezierPath(roundedRect: rect, xRadius: 2, yRadius: 2).fill()
+            }
+            return true
+        }
+        mark.isTemplate = true
+        mark.accessibilityDescription = title
+        item.button?.image = mark
         item.button?
             .toolTip = String(localized: "Click to search. Drag down for sections. Right-click for options.")
         item.button?.target = self
