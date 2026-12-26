@@ -28,10 +28,13 @@ struct TriggerApps: View {
             }
             Button(settingsText("Add Apps…")) {
                 query = ""
-                apps = catalog()
                 showing = true
             }
-            .popover(isPresented: $showing) { chooser }
+            .popover(isPresented: $showing) {
+                chooser
+                    .buttonStyle(.automatic)
+                    .onAppear { apps = catalog() }
+            }
             Toggle(settingsText("Or external display connected"), isOn: Binding(
                 get: { section.orDisplay }, set: { value in update { $0.orDisplay = value } }
             ))
@@ -42,8 +45,8 @@ struct TriggerApps: View {
     private var chooser: some View {
         VStack {
             TextField(settingsText("Search apps"), text: $query).textFieldStyle(.roundedBorder)
-            ScrollView {
-                LazyVStack(alignment: .leading) {
+            List {
+                Group {
                     ForEach(
                         apps
                             .filter {
@@ -68,6 +71,8 @@ struct TriggerApps: View {
                     }
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             Button(settingsText("Browse…")) {
                 showing = false
                 let panel = NSOpenPanel()
