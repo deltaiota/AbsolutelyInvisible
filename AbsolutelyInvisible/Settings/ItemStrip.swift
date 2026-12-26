@@ -2,6 +2,14 @@ import Luminare
 import SFSafeSymbols
 import SwiftUI
 
+struct StripFrames: PreferenceKey {
+    static let defaultValue: [UUID?: CGRect] = [:]
+
+    static func reduce(value: inout [UUID?: CGRect], nextValue: () -> [UUID?: CGRect]) {
+        value.merge(nextValue()) { _, current in current }
+    }
+}
+
 @MainActor
 @Observable
 final class StripDrag {
@@ -10,11 +18,28 @@ final class StripDrag {
         let point: CGPoint
     }
 
-    var active: Active?
+    private(set) var active: Active?
     @ObservationIgnored var frames: [UUID?: CGRect] = [:]
+    @ObservationIgnored private var cancelled = false
+
+    func update(_ item: BarItem, at point: CGPoint) {
+        guard !cancelled else { return }
+        active = Active(item: item, point: point)
+    }
+
+    func cancel() {
+        guard active != nil else { return }
+        cancelled = true
+        active = nil
+    }
+
+    func reset() {
+        active = nil
+        cancelled = false
+    }
 
     func finish(_ id: String, at point: CGPoint, model: Model) {
-        defer { active = nil }
+        defer { reset() }
         guard active?.item.id == id,
               let target = frames.first(where: { $0.value.contains(point) }) else { return }
         let items = model.arrangedItems().filter { $0.manageable && $0.sectionID == target.key }
@@ -23,7 +48,7 @@ final class StripDrag {
     }
 }
 
-private enum StripMetrics {
+enum StripMetrics {
     static let cell: CGFloat = 44
     static let inset: CGFloat = 8
 
@@ -52,7 +77,8 @@ struct ItemStrip: View {
 
     @Environment(StripDrag.self) private var drag
     @State private var frame: CGRect = .zero
-    @State private var hovered: String?
+    @GestureState private var dragging = false
+    var emptyLabel: Label<Text, Image>?
 
     private var insertion: Int? {
         guard acceptsDrops, let point = drag.active?.point, frame.contains(point) else { return nil }
@@ -71,7 +97,8 @@ struct ItemStrip: View {
                         .opacity(drag.active?.item.id == item.id ? 0.25 : 1)
                         .highPriorityGesture(
                             DragGesture(minimumDistance: 4, coordinateSpace: .named("board"))
-                                .onChanged { drag.active = .init(item: item, point: $0.location) }
+                                .updating($dragging) { _, active, _ in active = true }
+                                .onChanged { drag.update(item, at: $0.location) }
                                 .onEnded { drag.finish(item.id, at: $0.location, model: model) }
                         )
                 } else {
@@ -81,7 +108,18 @@ struct ItemStrip: View {
         }
         .frame(maxWidth: .infinity, minHeight: size, alignment: .leading)
         .overlay(alignment: .topLeading) {
-            if let insertion {
+            if let emptyLabel {
+                HStack(spacing: 8) {
+                    emptyLabel.fontWeight(.medium).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if target {
+                        Text(settingsText("Drop icons here")).font(.callout)
+                    }
+                }
+                .padding(.horizontal, 6)
+                .frame(height: size)
+                .foregroundStyle(target ? Color.accentColor : Color.secondary)
+            } else if let insertion {
                 let last = insertion == items.count && insertion > 0
                 let slot = last ? insertion - 1 : insertion
                 Capsule().fill(Color.accentColor)
@@ -90,14 +128,13 @@ struct ItemStrip: View {
                         x: CGFloat(slot % columns + (last ? 1 : 0)) * size - 1.5,
                         y: CGFloat(slot / columns) * size + 8
                     )
-            } else if items.isEmpty, drag.active != nil, acceptsDrops {
-                Text(settingsText("Drop icons here"))
-                    .font(.callout)
-                    .foregroundStyle(.tertiary)
-                    .frame(maxWidth: .infinity, minHeight: size)
             }
         }
-        .padding(StripMetrics.inset)
+        .padding(.horizontal, StripMetrics.inset)
+        .padding(.vertical, emptyLabel != nil && drag.active == nil ? 0 : StripMetrics.inset)
+        .onChange(of: dragging) { _, current in
+            if !current { drag.reset() }
+        }
         .background(target ? Color.accentColor.opacity(0.12) : .clear)
         .overlay {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
@@ -105,11 +142,8 @@ struct ItemStrip: View {
                 .allowsHitTesting(false)
         }
         .contentShape(Rectangle())
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("board")) } action: { rect in
-            frame = rect
-            if acceptsDrops { drag.frames[sectionID] = rect }
-        }
-        .onDisappear { if acceptsDrops { drag.frames[sectionID] = nil } }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("board")) } action: { frame = $0 }
+        .preference(key: StripFrames.self, value: acceptsDrops ? [sectionID: frame] : [:])
     }
 
     private func cell(_ item: BarItem) -> some View {
@@ -118,10 +152,6 @@ struct ItemStrip: View {
         let searchOnly = model.isSearchOnly(item)
         let label = StripIcon(icon: model.icon(for: item))
             .frame(width: 42, height: 42)
-            .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(hovered == item.id ? Color.primary.opacity(0.08) : .clear)
-            }
             .overlay(alignment: .bottomTrailing) {
                 if suspended {
                     Image(systemSymbol: .exclamationmarkTriangleFill)
@@ -146,7 +176,6 @@ struct ItemStrip: View {
         .frame(width: StripMetrics.cell, height: StripMetrics.cell)
         .id(item.id)
         .opacity(matches ? 1 : 0.25)
-        .onHover { inside in hovered = inside ? item.id : nil }
         .accessibilityLabel(item.name)
         .accessibilityHint(suspended ? settingsText("Changed Externally") : "")
         .help(suspended ? "\(item.name) — \(settingsText("Changed Externally"))" : item.name)

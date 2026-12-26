@@ -109,7 +109,7 @@ struct SettingsView: View {
             }
         }
         .coordinateSpace(name: "board")
-        .onExitCommand { drag.active = nil }
+        .onExitCommand { drag.cancel() }
         .onReceive(NotificationCenter.default.publisher(
             for: SettingsController.showPermissions,
             object: model
@@ -118,14 +118,14 @@ struct SettingsView: View {
         }
         .onChange(of: model.state) { previous, current in
             if current == .permissionRequired {
-                drag.active = nil
+                drag.reset()
                 tab = .general
             } else if current == .ready, tab == .general,
                       previous == .permissionRequired || previous == .preparing {
                 tab = .sections
             }
         }
-        .onDisappear { drag.active = nil }
+        .onDisappear { drag.reset() }
         .onChange(of: focusedName) { oldValue, newValue in
             if let oldValue, oldValue != newValue { finishRenaming(oldValue) }
         }
@@ -167,7 +167,7 @@ struct SettingsView: View {
 
     private var inspectorButton: some View {
         headerButton(.sidebarRight, showsInspector ? settingsText("Hide Icons") : settingsText("Show Icons")) {
-            drag.active = nil
+            drag.reset()
             prefersInspector.toggle()
         }
     }
@@ -201,22 +201,14 @@ private extension SettingsView {
                         .foregroundStyle(.secondary)
                         .id(IconScrollTarget.noMatches)
                 }
-                LuminareSection {
-                    strip(grouped[nil] ?? [], in: nil)
-                } header: {
-                    Label(settingsText("Always Visible"), systemSymbol: .eye)
-                        .fontWeight(.medium)
-                }
+                strip(grouped[nil] ?? [], in: nil, query: term)
                 ForEach(model.sections) { section in
-                    LuminareSection {
-                        strip(grouped[section.id] ?? [], in: section.id)
-                    } header: {
-                        Label(section.name, systemImage: section.symbol)
-                            .fontWeight(.medium).lineLimit(1)
-                    }
+                    strip(grouped[section.id] ?? [], in: section, query: term)
                 }
-                Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
-                    .font(.caption).foregroundStyle(.secondary)
+                if !managed.isEmpty {
+                    Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if !unavailable.isEmpty {
                     LuminareSection(settingsText("Unavailable")) {
                         ItemStrip(
@@ -233,6 +225,9 @@ private extension SettingsView {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("board")) } action: {
                 iconViewport = $0
             }
+            .onPreferenceChange(StripFrames.self) { frames in
+                drag.frames = frames
+            }
             .onChange(of: term) { _, text in
                 guard drag.active == nil, !text.isEmpty else { return }
                 if let match {
@@ -247,15 +242,27 @@ private extension SettingsView {
         }
     }
 
-    private func strip(_ items: [BarItem], in section: UUID?) -> some View {
-        let target = section.map(IconScrollTarget.section) ?? .always
-        return ItemStrip(
+    @ViewBuilder private func strip(_ items: [BarItem], in section: BarSection?, query: String) -> some View {
+        let target = section.map { IconScrollTarget.section($0.id) } ?? .always
+        let label = Label(section?.name ?? settingsText("Always Visible"), systemImage: section?.symbol ?? "eye")
+        let strip = ItemStrip(
             model: model,
-            sectionID: section,
+            sectionID: section?.id,
             items: items,
-            query: query.trimmingCharacters(in: .whitespacesAndNewlines)
+            query: query,
+            emptyLabel: items.isEmpty ? label : nil
         )
-        .id(target)
+        if items.isEmpty {
+            // Move the inset inside the surface while dragging, without shifting subsequent targets.
+            LuminareSection { strip }
+                .padding(.vertical, drag.active == nil ? StripMetrics.inset : 0)
+                .id(target)
+        } else {
+            LuminareSection { strip } header: {
+                label.fontWeight(.medium).lineLimit(1)
+            }
+            .id(target)
+        }
     }
 
     private func sectionHeader(_ section: BarSection) -> some View {
