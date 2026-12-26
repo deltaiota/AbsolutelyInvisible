@@ -71,6 +71,7 @@ final class Model {
             Task { @MainActor in self?.scheduleRefresh() }
         }
         observeWorkspace()
+        foregroundChanged()
     }
 
     @objc func resumeSession() {
@@ -82,6 +83,7 @@ final class Model {
         presentation.endExpansions()
         presentation.expire(at: .now)
         requestRead()
+        foregroundChanged()
     }
 
     func stop() throws {
@@ -182,7 +184,8 @@ extension Model {
         undo = nil
         if let index = sections.firstIndex(where: { $0.id == section.id }) {
             let old = sections[index]
-            if old.policy != section.policy || old.duration != section.duration {
+            if old.policy != section.policy || old.duration != section.duration || old.triggers != section
+                .triggers {
                 let group = members(old)
                 presentation.changed(section, members: group)
                 resume(group.map(\.id))
@@ -208,6 +211,7 @@ extension Model {
     func excludedUsageIDs() -> Set<String> { layout.searchOnlyIDs(items) }
 
     private func update() {
+        foregroundChanged()
         Defaults[.layout] = try? JSONEncoder().encode(layout)
         forgetExcludedUsage()
         for item in items where item.sectionID != layout.section(for: item.id, name: item.name) {
@@ -313,6 +317,15 @@ extension Model {
             presence.update(items: updated, sections: sections, suspended: suspended)
             scheduleExpiry()
         }
+    }
+
+    @objc func foregroundChanged() {
+        guard sections.contains(where: { $0.policy == .foreground }),
+              let identifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+              presentation.activate(identifier, sections: sections) else { return }
+        updateExpansions()
+        scheduleExpiry()
+        reconcile()
     }
 
     private func scheduleExpiry() {

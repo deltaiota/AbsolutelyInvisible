@@ -8,16 +8,47 @@ struct Presentation {
     private var deadlines: [String: ContinuousClock.Instant] = [:]
     private var overrides: [UUID: Bool] = [:]
 
-    var nextExpiry: ContinuousClock.Instant? { deadlines.values.min() }
+    private var matching: Set<UUID> = []
+    private var grace: [UUID: ContinuousClock.Instant] = [:]
+
+    var nextExpiry: ContinuousClock.Instant? {
+        [deadlines.values.min(), grace.values.min()].compactMap(\.self).min()
+    }
+
+    mutating func activate(_ app: String, sections: [BarSection], now: ContinuousClock.Instant = .now) -> Bool {
+        var changed = false
+        for section in sections where section.policy == .foreground {
+            let id = section.id
+            let matches = section.triggers[app] != nil
+            guard matches != matching.contains(id) else { continue }
+            changed = true
+            if matches {
+                matching.insert(id)
+                grace[id] = nil
+                overrides[id] = nil
+            } else {
+                matching.remove(id)
+                if overrides[id] == nil { grace[id] = now + .seconds(section.duration) }
+                if overrides[id] == false { overrides[id] = nil }
+            }
+        }
+        return changed
+    }
 
     func expanded(_ section: BarSection) -> Bool {
-        section.policy != .searchOnly && (overrides[section.id] ?? (section.policy == .always))
+        let automatic = section.policy == .always || (section.policy == .foreground &&
+            (matching.contains(section.id) || grace[section.id] != nil))
+        return section.policy != .searchOnly && (overrides[section.id] ?? automatic)
     }
 
     mutating func toggle(_ section: BarSection, members: [BarItem]) {
         guard section.policy != .searchOnly else { return }
         let active = members.contains { appeared.contains($0.id) || deadlines[$0.id] != nil }
         overrides[section.id] = !(expanded(section) || active)
+        grace[section.id] = nil
+        if section.policy == .foreground, !matching.contains(section.id), overrides[section.id] == false {
+            overrides[section.id] = nil
+        }
         for item in members { reset(item.id) }
     }
 
@@ -39,6 +70,8 @@ struct Presentation {
     }
 
     mutating func changed(_ section: BarSection, members: [BarItem]) {
+        matching.remove(section.id)
+        grace[section.id] = nil
         overrides[section.id] = nil
         for item in members { reset(item.id) }
     }
@@ -60,7 +93,7 @@ struct Presentation {
                 appeared.insert(item.id)
             case .temporarily:
                 deadlines[item.id] = now.advanced(by: .seconds(max(1, section.duration)))
-            case .always, .onDemand, .searchOnly:
+            case .always, .onDemand, .searchOnly, .foreground:
                 break
             }
         }
@@ -75,6 +108,7 @@ struct Presentation {
 
     mutating func expire(at now: ContinuousClock.Instant) {
         deadlines = deadlines.filter { $0.value > now }
+        grace = grace.filter { $0.value > now }
     }
 
     func hidden(

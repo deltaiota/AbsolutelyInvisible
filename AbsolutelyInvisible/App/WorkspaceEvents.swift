@@ -5,6 +5,12 @@ extension Model {
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(
             self,
+            selector: #selector(foregroundChanged),
+            name: NSWorkspace.didActivateApplicationNotification,
+            object: nil
+        )
+        center.addObserver(
+            self,
             selector: #selector(resumeSession),
             name: NSWorkspace.didWakeNotification,
             object: nil

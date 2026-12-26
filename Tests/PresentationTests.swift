@@ -10,6 +10,30 @@ final class PresentationTests: XCTestCase {
         BarItem(id: id, name: id, processIdentifier: pid, manageable: true, visible: true, sectionID: group.id)
     }
 
+    func testForegroundGraceAndManualPriority() throws {
+        var rule = group
+        rule.policy = .foreground
+        rule.triggers = ["editor": "Editor", "shell": "Terminal"]
+        XCTAssertEqual(try JSONDecoder().decode(BarSection.self, from: JSONEncoder().encode(rule)), rule)
+        var state = Presentation()
+        let now = ContinuousClock.now
+        XCTAssertTrue(state.activate("editor", sections: [rule], now: now))
+        XCTAssertTrue(state.expanded(rule))
+        state.toggle(rule, members: items)
+        XCTAssertFalse(state.activate("shell", sections: [rule], now: now))
+        XCTAssertFalse(state.expanded(rule))
+        XCTAssertTrue(state.activate("browser", sections: [rule], now: now))
+        XCTAssertNil(state.nextExpiry)
+        XCTAssertTrue(state.activate("shell", sections: [rule], now: now))
+        XCTAssertTrue(state.activate("browser", sections: [rule], now: now))
+        XCTAssertTrue(state.expanded(rule))
+        XCTAssertTrue(state.activate("editor", sections: [rule], now: now + .seconds(5)))
+        XCTAssertNil(state.nextExpiry)
+        XCTAssertTrue(state.activate("browser", sections: [rule], now: now + .seconds(6)))
+        state.expire(at: now + .seconds(21))
+        XCTAssertFalse(state.expanded(rule))
+    }
+
     func testFinishingOnlyCollapsesUsedGroupAndPreservesFreshNotifications() {
         var state = Presentation()
         var events = group
