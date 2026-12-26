@@ -31,6 +31,23 @@ final class PresentationTests: XCTestCase {
         XCTAssertFalse(state.expanded(display))
     }
 
+    func testEitherTriggerKeepsSectionOpen() throws {
+        var rule = group
+        rule.policy = .foreground
+        rule.orDisplay = true
+        rule.triggers = ["editor": "Editor"]
+        XCTAssertEqual(try JSONDecoder().decode(BarSection.self, from: JSONEncoder().encode(rule)), rule)
+        var state = Presentation()
+        state.externalConnected = true
+        XCTAssertTrue(state.activate("browser", sections: [rule]))
+        XCTAssertTrue(state.expanded(rule))
+        state.externalConnected = false
+        XCTAssertFalse(state.activate("editor", sections: [rule]))
+        XCTAssertNil(state.nextExpiry)
+        XCTAssertTrue(state.activate("browser", sections: [rule]))
+        XCTAssertNotNil(state.nextExpiry)
+    }
+
     func testForegroundGraceAndManualPriority() throws {
         var rule = group
         rule.policy = .foreground

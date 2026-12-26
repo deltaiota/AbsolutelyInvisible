@@ -185,7 +185,7 @@ extension Model {
         if let index = sections.firstIndex(where: { $0.id == section.id }) {
             let old = sections[index]
             if old.policy != section.policy || old.duration != section.duration || old.triggers != section
-                .triggers {
+                .triggers || old.orDisplay != section.orDisplay {
                 let group = members(old)
                 presentation.changed(section, members: group)
                 resume(group.map(\.id))

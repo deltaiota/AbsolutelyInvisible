@@ -2,9 +2,9 @@ import AppKit
 
 extension Model {
     func refreshConditions() {
+        displaysChanged()
         foregroundChanged()
         runningChanged()
-        displaysChanged()
     }
 
     func runningChanged() {
@@ -23,11 +23,16 @@ extension Model {
     }
 
     func displaysChanged() {
-        guard sections.contains(where: { $0.policy == .externalDisplay }) else { return }
+        guard sections.contains(where: { $0.policy == .externalDisplay || $0.orDisplay }) else { return }
         let connected = NSScreen.screens.contains { screen in
             guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
             else { return false }
             return CGDisplayIsBuiltin(number.uint32Value) == 0
+        }
+        if presentation.externalConnected != connected {
+            presentation.externalConnected = connected
+            foregroundChanged()
+            runningChanged()
         }
         if presentation.evaluate(.externalDisplay, sections: sections, matchingRule: { _ in connected }) {
             conditionsChanged()

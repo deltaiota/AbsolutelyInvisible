@@ -42,6 +42,7 @@ struct BarSection: Identifiable, Codable, Equatable {
     var policy: DisplayPolicy = .onDemand
     var duration = 15
     var triggers: [String: String] = [:]
+    var orDisplay = false
 
     init(
         id: UUID = UUID(),
@@ -62,13 +63,14 @@ struct BarSection: Identifiable, Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case id, name, symbol, rule, policy, duration
         case collapsed, transient
-        case triggers
+        case triggers, orDisplay
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         self.name = try container.decode(String.self, forKey: .name)
+        self.orDisplay = try container.decodeIfPresent(Bool.self, forKey: .orDisplay) ?? false
         self.triggers = try container.decodeIfPresent([String: String].self, forKey: .triggers) ?? [:]
         self.rule = try container.decodeIfPresent(String.self, forKey: .rule) ?? ""
         self.duration = try container.decodeIfPresent(Int.self, forKey: .duration) ?? 15
@@ -93,6 +95,7 @@ struct BarSection: Identifiable, Codable, Equatable {
         try container.encode(rule, forKey: .rule)
         try container.encode(policy, forKey: .policy)
         try container.encode(duration, forKey: .duration)
+        if orDisplay { try container.encode(true, forKey: .orDisplay) }
         if !triggers.isEmpty { try container.encode(triggers, forKey: .triggers) }
     }
 }

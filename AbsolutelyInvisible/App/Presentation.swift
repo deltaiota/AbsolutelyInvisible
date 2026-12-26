@@ -9,6 +9,7 @@ struct Presentation {
     private var overrides: [UUID: Bool] = [:]
 
     private var matching: Set<UUID> = []
+    var externalConnected = false
     private var grace: [UUID: ContinuousClock.Instant] = [:]
 
     var nextExpiry: ContinuousClock.Instant? {
@@ -28,7 +29,7 @@ struct Presentation {
         var changed = false
         for section in sections where section.policy == policy {
             let id = section.id
-            let matches = matchingRule(section)
+            let matches = matchingRule(section) || (section.orDisplay && externalConnected)
             guard matches != matching.contains(id) else { continue }
             changed = true
             if matches {

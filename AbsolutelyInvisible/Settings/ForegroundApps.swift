@@ -2,39 +2,117 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-extension SettingsView {
-    func foregroundApps(_ section: BarSection) -> some View {
-        Menu {
-            ForEach(section.triggers.keys.sorted(), id: \.self) { identifier in
-                Button {
-                    var updated = section
-                    updated.triggers[identifier] = nil
-                    model.save(updated)
-                } label: {
-                    Label(section.triggers[identifier] ?? identifier, systemImage: "minus.circle")
+struct TriggerApps: View {
+    let model: Model
+    let section: BarSection
+    @State private var showing = false
+    @State private var query = ""
+    @State private var apps: [App] = []
+
+    private struct App: Identifiable {
+        let id: String
+        let name: String
+        let url: URL?
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(section.triggers.keys.sorted(), id: \.self) { id in
+                let name = section.triggers[id] ?? id
+                HStack {
+                    Text(name).lineLimit(1)
+                    Spacer()
+                    Button { set(id, nil) } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.plain).accessibilityLabel("\(settingsText("Remove")) \(name)")
                 }
             }
             Button(settingsText("Add Apps…")) {
+                query = ""
+                apps = catalog()
+                showing = true
+            }
+            .popover(isPresented: $showing) { chooser }
+            Toggle(settingsText("Or external display connected"), isOn: Binding(
+                get: { section.orDisplay }, set: { value in update { $0.orDisplay = value } }
+            ))
+        }
+        .padding(10)
+    }
+
+    private var chooser: some View {
+        VStack {
+            TextField(settingsText("Search apps"), text: $query).textFieldStyle(.roundedBorder)
+            ScrollView {
+                LazyVStack(alignment: .leading) {
+                    ForEach(
+                        apps
+                            .filter {
+                                query.isEmpty || $0.name.localizedStandardContains(query) || $0.id
+                                    .localizedStandardContains(query)
+                            }
+                    ) { app in
+                        Toggle(isOn: Binding(
+                            get: { section.triggers[app.id] != nil },
+                            set: { set(app.id, $0 ? app.name : nil) }
+                        )) {
+                            HStack {
+                                if let url = app.url {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(
+                                        width: 20,
+                                        height: 20
+                                    )
+                                }
+                                Text(app.name).lineLimit(1)
+                            }
+                        }.toggleStyle(.checkbox).help(app.id)
+                    }
+                }
+            }
+            Button(settingsText("Browse…")) {
+                showing = false
                 let panel = NSOpenPanel()
                 panel.allowedContentTypes = [.applicationBundle]
                 panel.allowsMultipleSelection = true
-                panel.directoryURL = URL(filePath: "/Applications")
                 guard panel.runModal() == .OK else { return }
-                var updated = section
-                for url in panel.urls {
-                    if let identifier = Bundle(url: url)?.bundleIdentifier {
-                        updated.triggers[identifier] = url.deletingPathExtension().lastPathComponent
+                update { current in
+                    for url in panel.urls {
+                        if let id = Bundle(url: url)?
+                            .bundleIdentifier {
+                            current.triggers[id] = url.deletingPathExtension().lastPathComponent
+                        }
                     }
                 }
-                model.save(updated)
             }
-        } label: {
-            Text(
-                section.triggers.isEmpty ? settingsText("Add Apps…") : section.triggers.values.sorted()
-                    .joined(separator: ", ")
-            )
-            .lineLimit(1)
+        }.padding(12).frame(width: 290, height: 320)
+    }
+
+    private func set(_ id: String, _ name: String?) { update { $0.triggers[id] = name } }
+
+    private func update(_ edit: (inout BarSection) -> Void) {
+        guard var current = model.sections.first(where: { $0.id == section.id }) else { return }
+        edit(&current)
+        model.save(current)
+    }
+
+    private func catalog() -> [App] {
+        var entries: [String: App] = [:]
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+            guard let id = app.bundleIdentifier, let name = app.localizedName else { continue }
+            entries[id] = App(id: id, name: name, url: app.bundleURL)
         }
-        .padding(10)
+        let running = Set(entries.keys)
+        let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities"]
+            .map { URL(filePath: $0) } + [URL.homeDirectory.appending(path: "Applications")]
+        for folder in folders {
+            let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            for url in urls ?? [] where url.pathExtension == "app" {
+                guard let id = Bundle(url: url)?.bundleIdentifier, entries[id] == nil else { continue }
+                entries[id] = App(id: id, name: url.deletingPathExtension().lastPathComponent, url: url)
+            }
+        }
+        return entries.values.sorted {
+            if running.contains($0.id) != running.contains($1.id) { return running.contains($0.id) }
+            return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
     }
 }

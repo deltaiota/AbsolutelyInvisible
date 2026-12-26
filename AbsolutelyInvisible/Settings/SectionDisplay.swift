@@ -38,7 +38,7 @@ extension SettingsView {
             .luminareRoundingBehavior(bottom: !timed)
         }
         if section.policy == .foreground || section.policy == .running {
-            foregroundApps(section)
+            TriggerApps(model: model, section: section)
         }
         if timed {
             let title = section.policy.conditional ? settingsText("Hide after leaving") : settingsText("Duration")
