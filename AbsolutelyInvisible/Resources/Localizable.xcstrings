@@ -21,12 +21,12 @@
         }
       }
     },
-    "Search menu bar items. Right-click for sections and settings.": {
+    "Click to search. Drag down for sections. Right-click for options.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索菜单栏项目。右键管理分区和设置。"
+            "value": "单击搜索，下拖选择分区，右键查看更多选项。"
           }
         }
       }

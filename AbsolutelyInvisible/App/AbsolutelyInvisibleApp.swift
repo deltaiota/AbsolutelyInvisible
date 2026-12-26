@@ -9,6 +9,7 @@ import TranslateKit
 final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     private let model = Model()
     private let search = SearchController()
+    private let picker = SectionPicker()
     private var status: NSStatusItem?
 
     static func main() {
@@ -22,10 +23,11 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let title = String(localized: "Absolutely Invisible")
         item.button?.image = NSImage(systemSymbol: .eyeSlash, accessibilityDescription: title)
-        item.button?.toolTip = String(localized: "Search menu bar items. Right-click for sections and settings.")
+        item.button?
+            .toolTip = String(localized: "Click to search. Drag down for sections. Right-click for options.")
         item.button?.target = self
         item.button?.action = #selector(clicked)
-        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.sendAction(on: [.leftMouseDown, .rightMouseUp])
         status = item
         model.start()
         observeInitialAccess()
@@ -46,8 +48,18 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     @objc private func clicked() {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            picker.cancel()
             showMenu()
-        } else if !model.authorized, model.items.isEmpty {
+        } else if event?.type == .leftMouseDown, let button = status?.button {
+            guard event?.modifierFlags.contains(.command) != true else { return }
+            picker.begin(button: button, model: model) { [weak self] in self?.openFromButton() }
+        } else {
+            openFromButton()
+        }
+    }
+
+    private func openFromButton() {
+        if !model.authorized, model.items.isEmpty {
             settings()
         } else {
             search.show(model, below: status?.button)
@@ -55,6 +67,7 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showSearch() {
+        picker.cancel()
         search.show(model)
     }
 
@@ -100,10 +113,12 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidChangeScreenParameters(_: Notification) {
+        picker.cancel()
         model.refresh()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        picker.cancel()
         do {
             try model.stop()
             return .terminateNow
