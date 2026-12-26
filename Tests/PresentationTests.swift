@@ -48,6 +48,28 @@ final class PresentationTests: XCTestCase {
         XCTAssertNotNil(state.nextExpiry)
     }
 
+    func testForegroundReturnJustBeforeExpiryCancelsOldDeadline() {
+        var rule = group
+        rule.policy = .foreground
+        rule.triggers = ["calculator": "Calculator"]
+        var state = Presentation()
+        let start = ContinuousClock.now
+        XCTAssertTrue(state.activate("calculator", sections: [rule], now: start))
+        XCTAssertTrue(state.activate("settings", sections: [rule], now: start))
+        XCTAssertFalse(state.activate("finder", sections: [rule], now: start + .seconds(8)))
+        XCTAssertEqual(state.nextExpiry, start + .seconds(15))
+        let back = start + .milliseconds(14999)
+        XCTAssertTrue(state.activate("calculator", sections: [rule], now: back))
+        state.expire(at: start + .milliseconds(15166))
+        XCTAssertTrue(state.expanded(rule))
+        XCTAssertNil(state.nextExpiry)
+        XCTAssertTrue(state.activate("finder", sections: [rule], now: start + .seconds(16)))
+        state.expire(at: start + .milliseconds(30999))
+        XCTAssertTrue(state.expanded(rule))
+        state.expire(at: start + .seconds(31))
+        XCTAssertFalse(state.expanded(rule))
+    }
+
     func testForegroundGraceAndManualPriority() throws {
         var rule = group
         rule.policy = .foreground

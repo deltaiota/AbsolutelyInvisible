@@ -38,6 +38,14 @@ final class Marker: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { await experiment(button) }
             return
         }
+        if CommandLine.arguments.contains("--foreground-events") {
+            NSWorkspace.shared.notificationCenter.addObserver(
+                self,
+                selector: #selector(activated(_:)),
+                name: NSWorkspace.didActivateApplicationNotification,
+                object: nil
+            )
+        }
         let timer = Timer(
             timeInterval: 0.008,
             target: self,
@@ -48,6 +56,12 @@ final class Marker: NSObject, NSApplicationDelegate, NSMenuDelegate {
         timer.tolerance = 0
         RunLoop.main.add(timer, forMode: .common)
         DispatchQueue.main.asyncAfter(deadline: .now() + 900) { NSApp.terminate(nil) }
+    }
+
+    @objc private func activated(_ notification: Notification) {
+        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        let front = NSWorkspace.shared.frontmostApplication
+        record("activate \(app?.processIdentifier ?? -1) front \(front?.processIdentifier ?? -1)")
     }
 
     private func experiment(_ button: NSStatusBarButton) async {
