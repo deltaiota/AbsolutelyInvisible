@@ -22,18 +22,21 @@ extension SettingsView {
                 }
             }
         )
-        displayRow(settingsText("Display"), selection: mode) {
-            Text(policyTitle(.always)).tag(DisplayPolicy.always as DisplayPolicy?)
-            Text(policyTitle(.onDemand)).tag(DisplayPolicy.onDemand as DisplayPolicy?)
-            Text(settingsText("Smart")).tag(nil as DisplayPolicy?)
-            Text(policyTitle(.searchOnly)).tag(DisplayPolicy.searchOnly as DisplayPolicy?)
+        LuminarePickerMenu(
+            settingsText("Display"),
+            selection: mode,
+            items: [.always, .onDemand, nil, .searchOnly]
+        ) { value in
+            Text(value.map(policyTitle) ?? settingsText("Smart"))
         }
         .luminareRoundingBehavior(top: true, bottom: !smart)
         if smart {
-            displayRow(settingsText("Condition"), selection: policy) {
-                ForEach(DisplayPolicy.conditions, id: \.self) { value in
-                    Text(policyTitle(value)).tag(value)
-                }
+            LuminarePickerMenu(
+                settingsText("Condition"),
+                selection: policy,
+                items: DisplayPolicy.conditions
+            ) { value in
+                Text(policyTitle(value))
             }
             .luminareRoundingBehavior(bottom: !timed)
         }
@@ -42,29 +45,15 @@ extension SettingsView {
         }
         if timed {
             let title = section.policy.conditional ? settingsText("Hide after leaving") : settingsText("Duration")
-            displayRow(title, selection: durationBinding(for: section)) {
-                ForEach(durationChoices(for: section), id: \.self) { duration in
-                    Text(durationTitle(duration)).tag(duration)
-                }
+            LuminarePickerMenu(
+                title,
+                selection: durationBinding(for: section),
+                items: durationChoices(for: section)
+            ) { duration in
+                Text(durationTitle(duration))
             }
             .luminareRoundingBehavior(bottom: true)
         }
-    }
-
-    private func displayRow(
-        _ title: String,
-        selection: Binding<some Hashable>,
-        @ViewBuilder options: () -> some View
-    ) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Picker(title, selection: selection, content: options)
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
-        }
-        .padding(10)
     }
 
     private func policyBinding(for section: BarSection) -> Binding<DisplayPolicy> {

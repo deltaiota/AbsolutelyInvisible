@@ -36,7 +36,7 @@ struct SectionEditor: View {
                 }
                 .keyboardShortcut(.defaultAction)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.luminare)
         }
         .frame(width: 380)
         .padding(22)

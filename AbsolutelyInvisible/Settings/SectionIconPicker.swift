@@ -1,3 +1,4 @@
+import Luminare
 import SwiftUI
 
 struct SectionIconPicker: View {
@@ -19,7 +20,7 @@ struct SectionIconPicker: View {
                 .frame(width: 20, height: 20)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.luminareIcon(isActive: presented))
         .help(settingsText("Change Icon"))
         .accessibilityLabel(String(format: settingsText("Change icon for %@"), section.name))
         .popover(isPresented: $presented) {
@@ -35,14 +36,8 @@ struct SectionIconPicker: View {
                         Image(systemName: symbol)
                             .font(.system(size: 15))
                             .frame(width: 32, height: 32)
-                            .background {
-                                if section.symbol == symbol {
-                                    RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.2))
-                                }
-                            }
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luminare(tinted: section.symbol == symbol))
                     .accessibilityAddTraits(section.symbol == symbol ? .isSelected : [])
                 }
             }

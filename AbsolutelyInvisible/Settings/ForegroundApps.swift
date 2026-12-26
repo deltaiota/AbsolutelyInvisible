@@ -1,4 +1,5 @@
 import AppKit
+import Luminare
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -23,16 +24,17 @@ struct TriggerApps: View {
                     Text(name).lineLimit(1)
                     Spacer()
                     Button { set(id, nil) } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.plain).accessibilityLabel("\(settingsText("Remove")) \(name)")
+                        .buttonStyle(.luminareIcon).accessibilityLabel("\(settingsText("Remove")) \(name)")
                 }
             }
             Button(settingsText("Add Apps…")) {
                 query = ""
                 showing = true
             }
+            .buttonStyle(.luminare)
             .popover(isPresented: $showing) {
                 chooser
-                    .buttonStyle(.automatic)
+                    .buttonStyle(.luminare)
                     .onAppear { apps = catalog() }
             }
             Toggle(settingsText("Or external display connected"), isOn: Binding(

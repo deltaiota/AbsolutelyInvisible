@@ -1,3 +1,4 @@
+import Luminare
 import SFSafeSymbols
 import SwiftUI
 
@@ -128,11 +129,12 @@ struct ItemStrip: View {
         return Group {
             if searchOnly, item.manageable {
                 Menu { placementActions(item) } label: { label }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.button)
+                    .buttonStyle(.luminareIcon)
                     .menuIndicator(.hidden)
             } else {
                 Button { model.open(item) } label: { label }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luminareIcon)
                     .disabled(searchOnly)
             }
         }

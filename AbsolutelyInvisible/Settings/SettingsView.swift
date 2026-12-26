@@ -267,7 +267,8 @@ private extension SettingsView {
                 Image(systemSymbol: .ellipsis)
                     .frame(width: 22, height: 20).contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(.luminareIcon)
             .menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel(section.name)

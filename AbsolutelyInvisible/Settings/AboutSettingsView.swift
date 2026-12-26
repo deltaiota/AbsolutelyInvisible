@@ -34,6 +34,7 @@ struct AboutSettingsView: View {
                     } label: {
                         Image(systemSymbol: copied ? .checkmark : .documentOnClipboard)
                     }
+                    .buttonStyle(.luminareIcon)
                     .luminareContentSize(aspectRatio: 1, contentMode: .fit, hasFixedHeight: true)
                     .help(settingsText("Copy Version"))
                     .accessibilityLabel(settingsText("Copy Version"))
@@ -66,6 +67,7 @@ struct AboutSettingsView: View {
                         Image(systemSymbol: .link)
                     }
                     .accessibilityLabel("Luminare GitHub")
+                    .buttonStyle(.luminareIcon)
                     .luminareContentSize(aspectRatio: 1, contentMode: .fit, hasFixedHeight: true)
                     .luminareSurfaceStyle(.flat)
                 }

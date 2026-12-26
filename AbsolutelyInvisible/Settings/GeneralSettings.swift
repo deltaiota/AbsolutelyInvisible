@@ -46,7 +46,7 @@ struct GeneralSettings: View {
                         GrantedLabel()
                     } else {
                         Button(settingsText("Open Settings…"), action: openAccessibility)
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.luminare)
                     }
                 }
             }
@@ -97,7 +97,7 @@ private struct PermissionRow<Action: View>: View {
                 }
             }
             Spacer(minLength: 0)
-            action().fixedSize()
+            action().buttonStyle(.luminare).fixedSize()
         }
         .accessibilityElement(children: .contain)
         .padding(12)
@@ -124,7 +124,7 @@ struct AccessRow: View {
             switch model.state {
             case .permissionRequired:
                 Button(settingsText("Allow Access…")) { model.authorize() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.luminare(tinted: true))
             case .ready:
                 GrantedLabel()
             case .preparing:
