@@ -89,6 +89,24 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(layout.menuGroups(items).flatMap(\.items).map(\.id), ["pinned"])
     }
 
+    func testSearchOnlyPolicyExcludesOfflineAssignmentsAndRunningRuleMatches() {
+        var layout = Layout()
+        let group = layout.sections[1].id
+        layout.assignments = ["offline": group, "visible": group]
+        layout.pinned.insert("visible")
+        XCTAssertTrue(layout.searchOnlyIDs([]).isEmpty)
+        layout.sections[1].policy = .searchOnly
+        let matched = BarItem(
+            id: "rule",
+            name: "Rule",
+            processIdentifier: 1,
+            manageable: true,
+            visible: false,
+            sectionID: group
+        )
+        XCTAssertEqual(layout.searchOnlyIDs([matched]), ["offline", "rule"])
+    }
+
     func testManualPlacementAndPinningTakePriorityOverRules() {
         let automatic = BarSection(name: "Automatic", rule: "dock")
         let assigned = BarSection(name: "Assigned", rule: "other")

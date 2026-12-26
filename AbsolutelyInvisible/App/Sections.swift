@@ -132,6 +132,19 @@ struct Layout: Codable {
         }
     }
 
+    func searchOnlyIDs(_ items: [BarItem]) -> Set<String> {
+        let privateSections = Set(sections.lazy.filter { $0.policy == .searchOnly }.map(\.id))
+        guard !privateSections.isEmpty else { return [] }
+        var excluded = Set<String>()
+        for (id, section) in assignments where privateSections.contains(section) && !pinned.contains(id) {
+            excluded.insert(id)
+        }
+        for item in items where item.sectionID.map(privateSections.contains) == true {
+            excluded.insert(item.id)
+        }
+        return excluded
+    }
+
     func menuGroups(_ items: [BarItem]) -> [MenuGroup] {
         let grouped = Dictionary(grouping: arranged(items).filter(\.manageable), by: \.sectionID)
         var result: [MenuGroup] = []

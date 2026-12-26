@@ -76,20 +76,21 @@ extension Model {
     }
 
     func forgetExcludedUsage() {
-        let excluded = Set(items.lazy.filter { self.isSearchOnly($0) }.map(\.id))
+        let excluded = excludedUsageIDs()
         if !excluded.isEmpty, usage.forget(excluded) { Defaults[.menuUsage] = usage }
     }
 
     private func remember(_ id: String, context: String?) {
         guard let item = items.first(where: { $0.id == id }), !isSearchOnly(item) else { return }
-        usage.record(id, context: context)
+        let safeContext = context.flatMap { excludedUsageIDs().contains($0) ? nil : $0 }
+        usage.record(id, context: safeContext)
         Defaults[.menuUsage] = usage
     }
 
     func searchContext() -> String? {
         guard let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
               id != Bundle.main.bundleIdentifier,
-              !items.contains(where: { $0.id == id && isSearchOnly($0) }) else { return nil }
+              !excludedUsageIDs().contains(id) else { return nil }
         return id
     }
 }

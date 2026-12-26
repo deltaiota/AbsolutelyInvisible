@@ -43,14 +43,18 @@ struct MenuUsage: Codable {
 
     func scores(context: String?, now: Date = .now, prioritizeRecent: Bool = false) -> [String: Double] {
         var result: [String: Double] = [:]
-        for weight in weights {
+        var boosted = Set<String>()
+        // Records are appended on use. Only the latest context gets the short-term bonus.
+        for weight in weights.reversed() {
             let value = weight.value(at: now)
             guard value > 0 else { continue }
             let related = context != nil && weight.context == context
             result[weight.menu, default: 0] += value * (related ? 4 : 1)
             if prioritizeRecent {
                 let age = max(0, now.timeIntervalSince(weight.lastUse))
-                if age < 3600 { result[weight.menu, default: 0] += 2 * (1 - age / 3600) }
+                if age < 3600, boosted.insert(weight.menu).inserted {
+                    result[weight.menu, default: 0] += 2 * (1 - age / 3600)
+                }
             }
         }
         return result

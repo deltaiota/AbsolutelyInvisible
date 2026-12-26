@@ -167,6 +167,18 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(index.matches("docker").map(\.id), ["app", "hub", "vm"])
     }
 
+    func testChangingForegroundAppsDoesNotMultiplyTheRecentBonus() {
+        let now = Date.now
+        var usage = MenuUsage()
+        for context in ["editor", "browser", "terminal"] {
+            usage.record("shared", context: context, now: now)
+            usage.record("focused", context: "editor", now: now)
+        }
+        let scores = usage.scores(context: nil, now: now, prioritizeRecent: true)
+        XCTAssertEqual(scores["shared"], scores["focused"])
+        XCTAssertEqual(scores["shared"], 5)
+    }
+
     func testShortTermPreferenceExpiresWithoutChangingFrequency() throws {
         let now = Date.now
         var usage = MenuUsage()

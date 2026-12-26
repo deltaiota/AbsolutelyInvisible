@@ -56,6 +56,7 @@ final class Model {
     @ObservationIgnored private var icons: [pid_t: NSImage] = [:]
 
     func start() {
+        forgetExcludedUsage()
         access.onChange = { [weak self] in self?.rebuild() }
         expansion.onFinished = { [weak self] in self?.finishExpansion($0) }
         presence.onRemoval = { [weak self] id, pid in
@@ -203,6 +204,8 @@ extension Model {
     private func resume(_ ids: [String]) {
         resuming.formUnion(snapshot.released.intersection(ids))
     }
+
+    func excludedUsageIDs() -> Set<String> { layout.searchOnlyIDs(items) }
 
     private func update() {
         Defaults[.layout] = try? JSONEncoder().encode(layout)
