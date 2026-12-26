@@ -34,10 +34,73 @@ final class Marker: NSObject, NSApplicationDelegate, NSMenuDelegate {
             keyEquivalent: "q"
         )
         status.menu = menu
-        let timer = Timer(timeInterval: 0.008, target: self, selector: #selector(sample), userInfo: nil, repeats: true)
+        if CommandLine.arguments.contains("--status-events"), let button = status.button {
+            Task { await experiment(button) }
+            return
+        }
+        let timer = Timer(
+            timeInterval: 0.008,
+            target: self,
+            selector: #selector(sample),
+            userInfo: nil,
+            repeats: true
+        )
         timer.tolerance = 0
         RunLoop.main.add(timer, forMode: .common)
         DispatchQueue.main.asyncAfter(deadline: .now() + 900) { NSApp.terminate(nil) }
+    }
+
+    private func experiment(_ button: NSStatusBarButton) async {
+        try? await Task.sleep(for: .seconds(1))
+        var observer: AXObserver?
+        let result = AXObserverCreate(getpid(), { _, _, notification, context in
+            guard let context else { return }
+            let marker = Unmanaged<Marker>.fromOpaque(context).takeUnretainedValue()
+            let message = notification as String
+            MainActor.assumeIsolated { marker.record("received \(message)") }
+        }, &observer)
+        guard result == .success, let observer else { record("observer failed \(result.rawValue)"); return }
+        let application = AXUIElementCreateApplication(getpid())
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(application, kAXExtrasMenuBarAttribute as CFString, &value)
+        guard error == .success, let value else { record("extras failed \(error.rawValue)"); return }
+        guard let extras = ([value] as? [AXUIElement])?.first else { record("invalid extras"); return }
+        var children: CFTypeRef?
+        AXUIElementCopyAttributeValue(extras, kAXChildrenAttribute as CFString, &children)
+        let target = (children as? [AXUIElement])?.first ?? extras
+        for event in [kAXTitleChangedNotification, kAXValueChangedNotification] {
+            let status = AXObserverAddNotification(
+                observer,
+                target,
+                event as CFString,
+                Unmanaged.passUnretained(self).toOpaque()
+            )
+            record("subscribe \(event) \(status.rawValue)")
+            let appStatus = AXObserverAddNotification(
+                observer, application, event as CFString, Unmanaged.passUnretained(self).toOpaque()
+            )
+            record("application \(event) \(appStatus.rawValue)")
+        }
+        let source = AXObserverGetRunLoopSource(observer)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        defer { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        await exercise(button)
+        withExtendedLifetime(observer) { record("done") }
+    }
+
+    private func exercise(_ button: NSStatusBarButton) async {
+        for step in 0 ... 5 {
+            record("step \(step)")
+            switch step {
+            case 0: button.title = "VPN"
+            case 1: button.toolTip = "Connecting"
+            case 2: button.setAccessibilityLabel("VPN connected")
+            case 3: button.setAccessibilityValue("Connected")
+            case 4: NSAccessibility.post(element: button, notification: .valueChanged)
+            default: NSAccessibility.post(element: button, notification: .titleChanged)
+            }
+            try? await Task.sleep(for: .milliseconds(400))
+        }
     }
 
     @objc private func sample() {
