@@ -181,9 +181,10 @@ private final class Selection {
 }
 
 private struct PickerStrip: View {
-    static let cell: CGFloat = 68
-    static let height: CGFloat = 58
-    static let inset: CGFloat = 5
+    static let cell: CGFloat = 48
+    static let height: CGFloat = 36
+    static let inset: CGFloat = 4
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let groups: [BarSection]
     let expanded: [UUID]
     let selection: Selection
@@ -195,18 +196,16 @@ private struct PickerStrip: View {
                 let active = selection.active == group.id
                 let visible = expanded.contains(group.id)
                 Button { choose(group) } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: group.symbol).font(.system(size: 18, weight: .medium)).frame(height: 22)
-                        Text(group.name).font(.system(size: 12, weight: .medium))
+                    ZStack {
+                        if active {
+                            Text(group.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        } else {
+                            Image(systemName: group.symbol).font(.system(size: 16, weight: .medium))
+                        }
                     }
                     .frame(width: Self.cell, height: Self.height)
-                    .foregroundStyle(active ? Color.white : Color.primary)
-                    .background(active ? Color.accentColor : Color.clear, in: .rect(cornerRadius: 14))
-                    .overlay(alignment: .topTrailing) {
-                        if visible {
-                            Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(active ? Color.white : Color.accentColor).padding(7)
-                        }
+                    .overlay(alignment: .bottom) {
+                        if visible { Circle().frame(width: 4, height: 4).padding(.bottom, 3) }
                     }
                     .contentShape(Rectangle())
                 }
@@ -222,7 +221,18 @@ private struct PickerStrip: View {
                 }
             }
         }
+        .background(alignment: .leading) {
+            if let index = groups.firstIndex(where: { $0.id == selection.active }) {
+                Capsule()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.75))
+                    .frame(width: Self.cell, height: Self.height)
+                    .offset(x: CGFloat(index) * Self.cell)
+                    .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: index)
+                    .allowsHitTesting(false)
+            }
+        }
         .padding(Self.inset)
-        .glassEffect(.regular, in: .rect(cornerRadius: 19))
+        .glassEffect(.regular, in: .capsule)
     }
 }
