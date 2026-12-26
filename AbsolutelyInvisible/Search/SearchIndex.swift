@@ -74,13 +74,13 @@ final class SearchIndex {
         let initials: String
         let keys: [String]
 
-        init(_ text: String) {
+        init(_ text: String, indexing: Bool = true) {
             self.literal = text.searchKey
             let words = text.utf8.allSatisfy { $0 < 128 }
                 ? text
                 : text.applyingTransform(.toLatin, reverse: false) ?? text
-            self.latin = words.searchKey
-            self.initials = String(words.split { !$0.isLetter && !$0.isNumber }.compactMap(\.first)).searchKey
+            self.latin = words == text ? literal : words.searchKey
+            self.initials = indexing ? words.searchInitials : ""
             self.keys = literal == latin || latin.isEmpty ? [literal] : [literal, latin]
         }
     }
@@ -154,7 +154,8 @@ final class SearchIndex {
     }
 
     func matches(_ query: String) -> [Entry] {
-        let terms = Terms(query)
+        if query.isEmpty { return emptyQueryEntries() }
+        let terms = Terms(query, indexing: false)
         guard !terms.literal.isEmpty else { return emptyQueryEntries() }
 
         let patterns = terms.keys.compactMap { key -> Fuse.Pattern? in
@@ -246,6 +247,25 @@ private extension [SearchIndex.FuzzyField] {
 }
 
 private extension String {
+    var searchInitials: String {
+        var result = ""
+        var previous: Character?
+        for index in indices {
+            let character = self[index]
+            guard character.isLetter || character.isNumber else {
+                previous = nil
+                continue
+            }
+            // Split both MenuBar and PDFReader without splitting the acronym itself.
+            if previous == nil || (character.isUppercase &&
+                (previous?.isUppercase != true || self[self.index(after: index)...].first?.isLowercase == true)) {
+                result.append(character)
+            }
+            previous = character
+        }
+        return result.searchKey
+    }
+
     var searchKey: String {
         folding(
             options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],

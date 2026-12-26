@@ -18,6 +18,19 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(index.matches("comapplespot").first?.id, "com.apple.Spotlight")
     }
 
+    func testCompoundNameInitialsBeatBundleMatches() {
+        let index = SearchIndex()
+        index.update(items: [
+            item("com.mbe.pr.wxw", "Other"),
+            item("menu", "MenuBar Extra"),
+            item("reader", "PDFReader"),
+            item("work", "微信 Work")
+        ], sections: [])
+        XCTAssertEqual(index.matches("mbe").first?.id, "menu")
+        XCTAssertEqual(index.matches("pr").first?.id, "reader")
+        XCTAssertEqual(index.matches("wxw").first?.id, "work")
+    }
+
     func testPinyinInitialsAndDiacriticNormalization() {
         let index = SearchIndex()
         index.update(
