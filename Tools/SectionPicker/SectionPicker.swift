@@ -135,7 +135,7 @@ private final class PickerPanel: NSPanel {
     func present(dragging: Bool, _ groups: [BarSection], expanded: [UUID], anchor: CGRect, screen: CGRect) {
         self.groups = groups
         selection.active = nil
-        let width = PickerStrip.cell * CGFloat(groups.count) + 2 * PickerStrip.inset
+        let width = PickerStrip.cell * CGFloat(groups.count) + 2 * PickerStrip.inset + PickerStrip.extra
         let height = PickerStrip.height + 2 * PickerStrip.inset
         let left = min(max(anchor.midX - width / 2, screen.minX + 6), screen.maxX - width - 6)
         let top = min(anchor.minY, screen.maxY) - 5
@@ -157,7 +157,12 @@ private final class PickerPanel: NSPanel {
     func track(_ point: CGPoint, release: Bool) {
         guard isVisible else { return }
         let area = frame.insetBy(dx: PickerStrip.inset, dy: PickerStrip.inset)
-        let group = area.contains(point) ? groups[Int((point.x - area.minX) / PickerStrip.cell)] : nil
+        var left = area.minX + (selection.active == nil ? PickerStrip.extra / 2 : 0)
+        let group = groups.first { group in
+            let width = PickerStrip.cell + (selection.active == group.id ? PickerStrip.extra : 0)
+            defer { left += width }
+            return CGRect(x: left, y: area.minY, width: width, height: area.height).contains(point)
+        }
         selection.active = group?.id
         if release { finish(group) }
     }
@@ -182,6 +187,7 @@ private final class Selection {
 
 private struct PickerStrip: View {
     static let cell: CGFloat = 48
+    static let extra: CGFloat = 32
     static let height: CGFloat = 36
     static let inset: CGFloat = 4
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -196,14 +202,13 @@ private struct PickerStrip: View {
                 let active = selection.active == group.id
                 let visible = expanded.contains(group.id)
                 Button { choose(group) } label: {
-                    ZStack {
+                    HStack(spacing: 6) {
+                        Image(systemName: group.symbol).font(.system(size: 16, weight: .medium))
                         if active {
                             Text(group.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                        } else {
-                            Image(systemName: group.symbol).font(.system(size: 16, weight: .medium))
                         }
                     }
-                    .frame(width: Self.cell, height: Self.height)
+                    .frame(width: Self.cell + (active ? Self.extra : 0), height: Self.height)
                     .overlay(alignment: .bottom) {
                         if visible { Circle().frame(width: 4, height: 4).padding(.bottom, 3) }
                     }
@@ -226,13 +231,14 @@ private struct PickerStrip: View {
                 Capsule()
                     .fill(.ultraThinMaterial)
                     .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.75))
-                    .frame(width: Self.cell, height: Self.height)
+                    .frame(width: Self.cell + Self.extra, height: Self.height)
                     .offset(x: CGFloat(index) * Self.cell)
-                    .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: index)
                     .allowsHitTesting(false)
             }
         }
         .padding(Self.inset)
         .glassEffect(.regular, in: .capsule)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: selection.active)
+        .frame(maxWidth: .infinity)
     }
 }
