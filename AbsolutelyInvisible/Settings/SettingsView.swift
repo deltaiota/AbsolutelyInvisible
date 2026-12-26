@@ -9,6 +9,7 @@ func settingsText(_ key: String.LocalizationValue) -> String {
 }
 
 private enum IconScrollTarget: Hashable {
+    case noMatches
     case always
     case section(UUID)
     case unavailable
@@ -180,8 +181,12 @@ struct SettingsView: View {
 
 private extension SettingsView {
     var icons: some View {
-        let grouped = Dictionary(grouping: model.arrangedItems().filter(\.manageable), by: \.sectionID)
+        let managed = model.arrangedItems().filter(\.manageable)
+        let grouped = Dictionary(grouping: managed, by: \.sectionID)
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let unavailable = model.items.filter { !$0.manageable }
+        let match = term.isEmpty ? nil : (managed.first { $0.matchesIcon(term) } ??
+            unavailable.first { $0.matchesIcon(term) })
         return ScrollViewReader { proxy in
             LuminareForm {
                 if tab != .general {
@@ -190,6 +195,11 @@ private extension SettingsView {
                     } else if let error = model.interactionError {
                         Text(error).font(.callout).foregroundStyle(.secondary)
                     }
+                }
+                if !term.isEmpty, match == nil {
+                    Text(settingsText("No matching icons"))
+                        .foregroundStyle(.secondary)
+                        .id(IconScrollTarget.noMatches)
                 }
                 LuminareSection {
                     strip(grouped[nil] ?? [], in: nil)
@@ -213,7 +223,7 @@ private extension SettingsView {
                             model: model,
                             sectionID: nil,
                             items: unavailable,
-                            query: query,
+                            query: term,
                             acceptsDrops: false
                         )
                         .id(IconScrollTarget.unavailable)
@@ -222,6 +232,14 @@ private extension SettingsView {
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("board")) } action: {
                 iconViewport = $0
+            }
+            .onChange(of: term) { _, text in
+                guard drag.active == nil, !text.isEmpty else { return }
+                if let match {
+                    proxy.scrollTo(match.id)
+                } else {
+                    proxy.scrollTo(IconScrollTarget.noMatches)
+                }
             }
             .onChange(of: drag.active?.point) { _, point in
                 autoScroll(point, with: proxy)

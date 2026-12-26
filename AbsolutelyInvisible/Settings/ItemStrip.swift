@@ -37,6 +37,12 @@ private enum StripMetrics {
     }
 }
 
+extension BarItem {
+    func matchesIcon(_ query: String) -> Bool {
+        query.isEmpty || name.localizedStandardContains(query) || id.localizedStandardContains(query)
+    }
+}
+
 struct ItemStrip: View {
     let model: Model
     let sectionID: UUID?
@@ -107,8 +113,7 @@ struct ItemStrip: View {
     }
 
     private func cell(_ item: BarItem) -> some View {
-        let matches = query.isEmpty || item.name.localizedStandardContains(query) || item.id
-            .localizedStandardContains(query)
+        let matches = item.matchesIcon(query)
         let suspended = model.suspended.contains(item.id)
         let searchOnly = model.isSearchOnly(item)
         let label = StripIcon(icon: model.icon(for: item))
@@ -139,6 +144,7 @@ struct ItemStrip: View {
             }
         }
         .frame(width: StripMetrics.cell, height: StripMetrics.cell)
+        .id(item.id)
         .opacity(matches ? 1 : 0.25)
         .onHover { inside in hovered = inside ? item.id : nil }
         .accessibilityLabel(item.name)
