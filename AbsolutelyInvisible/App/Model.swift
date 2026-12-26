@@ -32,7 +32,7 @@ final class Model {
         try? JSONDecoder().decode(Layout.self, from: $0)
     } ?? Layout()
     var sections: [BarSection] { layout.sections }
-    private var presentation = Presentation()
+    var presentation = Presentation()
     @ObservationIgnored var usage = MenuUsage.load()
     private var undo: (layout: Layout, id: String)?
     var canUndoMove: Bool { undo != nil }
@@ -71,7 +71,7 @@ final class Model {
             Task { @MainActor in self?.scheduleRefresh() }
         }
         observeWorkspace()
-        foregroundChanged()
+        refreshConditions()
     }
 
     @objc func resumeSession() {
@@ -83,7 +83,7 @@ final class Model {
         presentation.endExpansions()
         presentation.expire(at: .now)
         requestRead()
-        foregroundChanged()
+        refreshConditions()
     }
 
     func stop() throws {
@@ -211,7 +211,7 @@ extension Model {
     func excludedUsageIDs() -> Set<String> { layout.searchOnlyIDs(items) }
 
     private func update() {
-        foregroundChanged()
+        refreshConditions()
         Defaults[.layout] = try? JSONEncoder().encode(layout)
         forgetExcludedUsage()
         for item in items where item.sectionID != layout.section(for: item.id, name: item.name) {
@@ -247,6 +247,7 @@ extension Model {
 
     private func scheduleRefresh() {
         // With no rules, overrides or visible UI, app launches cannot affect our layout.
+        runningChanged()
         guard inspectorCount > 0 || !snapshot.owned.isEmpty || !layout.assignments.isEmpty ||
             sections.contains(where: { !$0.rule.isEmpty }) else { return }
         scheduledRefresh?.cancel()
@@ -319,10 +320,7 @@ extension Model {
         }
     }
 
-    @objc func foregroundChanged() {
-        guard sections.contains(where: { $0.policy == .foreground }),
-              let identifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-              presentation.activate(identifier, sections: sections) else { return }
+    func conditionsChanged() {
         updateExpansions()
         scheduleExpiry()
         reconcile()

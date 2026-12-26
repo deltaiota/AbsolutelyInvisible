@@ -114,6 +114,7 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
 
     func applicationDidChangeScreenParameters(_: Notification) {
         picker.cancel()
+        model.displaysChanged()
         model.refresh()
     }
 

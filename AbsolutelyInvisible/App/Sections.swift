@@ -15,7 +15,23 @@ enum DisplayPolicy: String, Codable, CaseIterable {
     case whenAppearing
     case temporarily
     case foreground
+    case running
+    case externalDisplay
     case searchOnly
+
+    var conditional: Bool { self == .foreground || self == .running || self == .externalDisplay }
+
+    var defaultSymbol: String {
+        switch self {
+        case .always: "eye"
+        case .onDemand: "folder"
+        case .whenAppearing: "bell"
+        case .temporarily: "timer"
+        case .foreground, .running: "app"
+        case .externalDisplay: "display"
+        case .searchOnly: "eye.slash"
+        }
+    }
 }
 
 struct BarSection: Identifiable, Codable, Equatable {
@@ -66,18 +82,7 @@ struct BarSection: Identifiable, Codable, Equatable {
         } else {
             self.policy = .onDemand
         }
-        if let symbol = try container.decodeIfPresent(String.self, forKey: .symbol) {
-            self.symbol = symbol
-        } else {
-            self.symbol = switch policy {
-            case .always: "eye"
-            case .onDemand: "folder"
-            case .whenAppearing: "bell"
-            case .temporarily: "timer"
-            case .foreground: "app"
-            case .searchOnly: "eye.slash"
-            }
-        }
+        self.symbol = try container.decodeIfPresent(String.self, forKey: .symbol) ?? policy.defaultSymbol
     }
 
     func encode(to encoder: Encoder) throws {

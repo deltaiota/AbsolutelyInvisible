@@ -10,6 +10,27 @@ final class PresentationTests: XCTestCase {
         BarItem(id: id, name: id, processIdentifier: pid, manageable: true, visible: true, sectionID: group.id)
     }
 
+    func testRunningAndDisplayGraceAreIndependent() {
+        let now = ContinuousClock.now
+        let apps = BarSection(name: "Apps", policy: .running, duration: 5)
+        let display = BarSection(name: "Display", policy: .externalDisplay, duration: 10)
+        let sections = [apps, display]
+        var state = Presentation()
+        for policy in [DisplayPolicy.running, .externalDisplay] {
+            XCTAssertTrue(state.evaluate(policy, sections: sections, now: now) { _ in true })
+            XCTAssertTrue(state.evaluate(policy, sections: sections, now: now) { _ in false })
+        }
+        XCTAssertTrue(state.expanded(apps))
+        state.expire(at: now + .seconds(5))
+        XCTAssertFalse(state.expanded(apps))
+        XCTAssertTrue(state.expanded(display))
+        XCTAssertTrue(state.evaluate(.externalDisplay, sections: sections, now: now + .seconds(6)) { _ in true })
+        XCTAssertNil(state.nextExpiry)
+        state.toggle(display, members: [])
+        XCTAssertFalse(state.evaluate(.externalDisplay, sections: sections) { _ in true })
+        XCTAssertFalse(state.expanded(display))
+    }
+
     func testForegroundGraceAndManualPriority() throws {
         var rule = group
         rule.policy = .foreground

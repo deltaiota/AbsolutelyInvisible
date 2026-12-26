@@ -637,6 +637,8 @@
     "App in Foreground": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"指定应用在前台时"}}}},
     "Add Apps…": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加应用…"}}}},
     "Hide after leaving": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"离开后收起"}}}},
+    "App Running": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"指定应用运行时"}}}},
+    "External Display Connected": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"连接外接显示器时"}}}},
     "When Appearing": {
       "localizations": {
         "zh-Hans": {

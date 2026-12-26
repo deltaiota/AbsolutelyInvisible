@@ -16,10 +16,19 @@ struct Presentation {
     }
 
     mutating func activate(_ app: String, sections: [BarSection], now: ContinuousClock.Instant = .now) -> Bool {
+        evaluate(.foreground, sections: sections, now: now) { $0.triggers[app] != nil }
+    }
+
+    mutating func evaluate(
+        _ policy: DisplayPolicy,
+        sections: [BarSection],
+        now: ContinuousClock.Instant = .now,
+        matchingRule: (BarSection) -> Bool
+    ) -> Bool {
         var changed = false
-        for section in sections where section.policy == .foreground {
+        for section in sections where section.policy == policy {
             let id = section.id
-            let matches = section.triggers[app] != nil
+            let matches = matchingRule(section)
             guard matches != matching.contains(id) else { continue }
             changed = true
             if matches {
@@ -36,7 +45,7 @@ struct Presentation {
     }
 
     func expanded(_ section: BarSection) -> Bool {
-        let automatic = section.policy == .always || (section.policy == .foreground &&
+        let automatic = section.policy == .always || (section.policy.conditional &&
             (matching.contains(section.id) || grace[section.id] != nil))
         return section.policy != .searchOnly && (overrides[section.id] ?? automatic)
     }
@@ -46,7 +55,7 @@ struct Presentation {
         let active = members.contains { appeared.contains($0.id) || deadlines[$0.id] != nil }
         overrides[section.id] = !(expanded(section) || active)
         grace[section.id] = nil
-        if section.policy == .foreground, !matching.contains(section.id), overrides[section.id] == false {
+        if section.policy.conditional, !matching.contains(section.id), overrides[section.id] == false {
             overrides[section.id] = nil
         }
         for item in members { reset(item.id) }
@@ -93,7 +102,7 @@ struct Presentation {
                 appeared.insert(item.id)
             case .temporarily:
                 deadlines[item.id] = now.advanced(by: .seconds(max(1, section.duration)))
-            case .always, .onDemand, .searchOnly, .foreground:
+            case .always, .onDemand, .searchOnly, .foreground, .running, .externalDisplay:
                 break
             }
         }

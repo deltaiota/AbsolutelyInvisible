@@ -148,17 +148,16 @@ struct SettingsView: View {
                     .padding(10)
                     .luminareRoundingBehavior(
                         top: true,
-                        bottom: ![.temporarily, .foreground].contains(section.policy)
+                        bottom: section.policy != .temporarily && !section.policy.conditional
                     )
-                    if section.policy == .foreground {
+                    if section.policy == .foreground || section.policy == .running {
                         foregroundApps(section)
                     }
-                    if section.policy == .temporarily || section.policy == .foreground {
+                    if section.policy == .temporarily || section.policy.conditional {
                         HStack {
                             Text(
-                                section
-                                    .policy == .foreground ? settingsText("Hide after leaving") :
-                                    settingsText("Duration")
+                                section.policy
+                                    .conditional ? settingsText("Hide after leaving") : settingsText("Duration")
                             )
                             Spacer()
                             Picker(settingsText("Duration"), selection: durationBinding(for: section)) {
@@ -355,6 +354,8 @@ private extension SettingsView {
         case .whenAppearing: settingsText("When Appearing")
         case .temporarily: settingsText("Temporarily")
         case .foreground: settingsText("App in Foreground")
+        case .running: settingsText("App Running")
+        case .externalDisplay: settingsText("External Display Connected")
         case .searchOnly: settingsText("Search Only")
         }
     }
