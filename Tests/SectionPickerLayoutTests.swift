@@ -41,6 +41,23 @@ final class SectionPickerLayoutTests: XCTestCase {
         }
     }
 
+    func testVerticalDriftKeepsSelectionButCannotStartInPaddingOrCrossGaps() throws {
+        let layout = SectionPickerLayout(
+            anchor: CGRect(x: 148, y: 500, width: 24, height: 30),
+            screen: CGRect(x: 0, y: 0, width: 320, height: 500),
+            labelWidths: Array(repeating: 24, count: 6)
+        )
+        let active = try XCTUnwrap(layout.target(at: CGPoint(x: 160, y: 473), active: nil))
+        for vertical in [493, 453] {
+            let point = CGPoint(x: 160, y: vertical)
+            XCTAssertNil(layout.target(at: point, active: nil))
+            XCTAssertEqual(layout.target(at: point, active: active), active)
+        }
+        XCTAssertNil(layout.target(at: CGPoint(x: 160, y: 449), active: active))
+        XCTAssertNil(layout.target(at: CGPoint(x: 160, y: 445), active: active))
+        XCTAssertEqual(layout.target(at: CGPoint(x: 160, y: 425), active: active)?.index, 5)
+    }
+
     func testWrappedRowsAndGapsOnSmallDisplay() {
         let display = CGRect(x: -320, y: 0, width: 320, height: 500)
         let layout = SectionPickerLayout(

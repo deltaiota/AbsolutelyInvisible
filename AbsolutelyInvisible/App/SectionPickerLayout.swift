@@ -45,10 +45,12 @@ struct SectionPickerLayout {
         guard frame.contains(point) else { return nil }
         let panelY = frame.maxY - point.y
         let row = Int(panelY / Self.pitch)
-        let localY = panelY - CGFloat(row) * Self.pitch - Self.inset
-        guard (0 ..< Self.height).contains(localY) else { return nil }
+        let localY = panelY - CGFloat(row) * Self.pitch
         let range = indices(in: row)
         let current = active.flatMap { range.contains($0.index) ? $0 : nil }
+        // Keep an existing selection through the glass padding, never across the gap.
+        let margin = current == nil ? Self.inset : 0
+        guard (margin ..< Self.rowHeight - margin).contains(localY) else { return nil }
         let localX = point.x - frame.minX - Self.inset
         var left = current?.stripX ?? restingX(in: row)
         for index in range {
