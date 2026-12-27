@@ -44,7 +44,7 @@ final class Model {
     private var needsRead = false
     private var pending = false
     private var worker: Task<Void, Never>?
-    private var revealing: String?
+    private(set) var revealing: String?
     var interaction: Task<Void, Never>?
     private var watcher: NSKeyValueObservation?
     private var scheduledRefresh: Task<Void, Never>?

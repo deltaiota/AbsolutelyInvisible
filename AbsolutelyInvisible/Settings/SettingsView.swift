@@ -32,6 +32,7 @@ struct SettingsView: View {
     @State private var query = ""
     @State private var editor: BarSection?
     @State private var removing: BarSection?
+    @State private var folded: Set<UUID> = []
     @State private var editingName: UUID?
     @State private var nameDraft = ""
     @FocusState private var focusedName: UUID?
@@ -149,10 +150,14 @@ struct SettingsView: View {
     private var sections: some View {
         LuminareForm {
             ForEach(model.sections) { section in
-                LuminareSection {
-                    displaySettings(section)
-                } header: {
+                if folded.contains(section.id) {
                     sectionHeader(section)
+                } else {
+                    LuminareSection {
+                        displaySettings(section)
+                    } header: {
+                        sectionHeader(section)
+                    }
                 }
             }
             if model.sections.isEmpty {
@@ -267,6 +272,17 @@ private extension SettingsView {
 
     private func sectionHeader(_ section: BarSection) -> some View {
         HStack(spacing: 8) {
+            Button {
+                if !folded.insert(section.id).inserted { folded.remove(section.id) }
+            } label: {
+                Image(systemSymbol: folded.contains(section.id) ? .chevronRight : .chevronDown)
+                    .font(.caption).frame(width: 20, height: 20)
+            }
+            .buttonStyle(.luminareIcon)
+            .accessibilityLabel(
+                (folded.contains(section.id) ? settingsText("Expand") : settingsText("Collapse")) +
+                    " " + section.name
+            )
             SectionIconPicker(section: section, model: model)
             if editingName == section.id {
                 TextField(settingsText("Section Name"), text: $nameDraft)
@@ -284,6 +300,9 @@ private extension SettingsView {
                     .help(section.rule)
             }
             Spacer()
+            if folded.contains(section.id), editingName != section.id {
+                Text(policyTitle(section.policy)).foregroundStyle(.secondary).lineLimit(1)
+            }
             Menu {
                 Button(settingsText("Rename")) { beginRenaming(section) }
                 Button(settingsText("Edit Automatic Placement…")) { editor = section }

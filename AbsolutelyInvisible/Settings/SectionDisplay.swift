@@ -82,21 +82,21 @@ extension SettingsView {
         Array(Set([5, 10, 15, 30, 60, section.duration])).sorted()
     }
 
-    private func policyTitle(_ policy: DisplayPolicy) -> String {
-        switch policy {
-        case .always: settingsText("Always Visible")
-        case .onDemand: settingsText("On Demand")
-        case .whenAppearing: settingsText("When Appearing")
-        case .temporarily: settingsText("Temporarily")
-        case .foreground: settingsText("App in Foreground")
-        case .running: settingsText("App Running")
-        case .externalDisplay: settingsText("External Display Connected")
-        case .searchOnly: settingsText("Search Only")
-        }
-    }
-
     private func durationTitle(_ duration: Int) -> String {
         if duration == 60 { return settingsText("1 minute") }
         return String.localizedStringWithFormat(settingsText("%lld seconds"), Int64(duration))
+    }
+}
+
+func policyTitle(_ policy: DisplayPolicy) -> String {
+    switch policy {
+    case .always: settingsText("Always Visible")
+    case .onDemand: settingsText("On Demand")
+    case .whenAppearing: settingsText("When Appearing")
+    case .temporarily: settingsText("Temporarily")
+    case .foreground: settingsText("App in Foreground")
+    case .running: settingsText("App Running")
+    case .externalDisplay: settingsText("External Display Connected")
+    case .searchOnly: settingsText("Search Only")
     }
 }

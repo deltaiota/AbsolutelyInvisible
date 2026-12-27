@@ -146,7 +146,28 @@ struct ItemStrip: View {
         .preference(key: StripFrames.self, value: acceptsDrops ? [sectionID: frame] : [:])
     }
 
+    private func reason(_ item: BarItem) -> String {
+        if model.suspended.contains(item.id) { return settingsText("Changed Externally") }
+        if model.management == .paused { return settingsText("Management Paused") }
+        if model.paused { return model.management.title }
+        if item.visible, model.revealing == item.id { return settingsText("Temporarily Visible") }
+        guard let section = model.sections.first(where: { $0.id == item.sectionID }) else {
+            if !item.visible { return settingsText("Hidden") }
+            return model.isPinned(item) ? settingsText("Pinned") : settingsText("Always Visible")
+        }
+        if !item
+            .visible { return section.policy == .searchOnly ? settingsText("Search Only") : settingsText("Hidden")
+        }
+        if model.presentation.waitingToHide(section) { return settingsText("Waiting to Hide") }
+        if model.presentation.isTemporaryExpansion(section) || !model.expanded(section) {
+            return settingsText("Temporarily Visible")
+        }
+        if section.orDisplay, model.presentation.externalConnected { return policyTitle(.externalDisplay) }
+        return policyTitle(section.policy)
+    }
+
     private func cell(_ item: BarItem) -> some View {
+        let hint = reason(item)
         let matches = item.matchesIcon(query)
         let suspended = model.suspended.contains(item.id)
         let searchOnly = model.isSearchOnly(item)
@@ -177,8 +198,8 @@ struct ItemStrip: View {
         .id(item.id)
         .opacity(matches ? 1 : 0.25)
         .accessibilityLabel(item.name)
-        .accessibilityHint(suspended ? settingsText("Changed Externally") : "")
-        .help(suspended ? "\(item.name) — \(settingsText("Changed Externally"))" : item.name)
+        .accessibilityHint(hint)
+        .help("\(item.name) — \(hint)")
         .contextMenu {
             if !searchOnly {
                 Button(settingsText("Open Menu")) { model.open(item) }

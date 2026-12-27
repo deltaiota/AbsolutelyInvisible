@@ -45,6 +45,10 @@ struct Presentation {
         return changed
     }
 
+    func waitingToHide(_ section: BarSection) -> Bool {
+        grace[section.id] != nil && overrides[section.id] == nil
+    }
+
     func expanded(_ section: BarSection) -> Bool {
         let automatic = section.policy == .always || (section.policy.conditional &&
             (matching.contains(section.id) || grace[section.id] != nil))
