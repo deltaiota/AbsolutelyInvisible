@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Pause Management": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"暂停管理"}}}},
+    "Resume Management": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"恢复管理"}}}},
     "Absolutely Invisible": {
       "localizations": {
         "zh-Hans": {

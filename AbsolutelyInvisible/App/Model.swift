@@ -14,6 +14,21 @@ final class Model {
     private(set) var items: [BarItem] = []
     private(set) var state: EngineState = .preparing
     var authorized: Bool { state == .ready }
+    private(set) var paused = Defaults[.managementPaused]
+
+    func toggleManagement() {
+        paused.toggle()
+        Defaults[.managementPaused] = paused
+        interaction?.cancel()
+        revealing = nil
+        expansion.stop()
+        presence.stop()
+        presentation = Presentation()
+        scheduleExpiry()
+        requestRead()
+        if !paused { refreshConditions() }
+    }
+
     var needsAccess: Bool { state == .permissionRequired }
     var error: String? { state.message ?? interactionError }
     var interactionError: String?
@@ -103,12 +118,8 @@ final class Model {
             throw error
         }
     }
-}
 
-extension Model {
-    func members(_ section: BarSection) -> [BarItem] { items.filter { $0.sectionID == section.id } }
     func arrangedItems() -> [BarItem] { layout.arranged(items) }
-    func expanded(_ section: BarSection) -> Bool { presentation.expanded(section) }
     func menuGroups() -> [MenuGroup] { layout.menuGroups(items) }
 
     func move(_ id: String, to destination: UUID?, before anchor: String? = nil) {
@@ -155,7 +166,7 @@ extension Model {
     func isPinned(_ item: BarItem) -> Bool { layout.pinned.contains(item.id) }
 
     func toggle(_ section: BarSection) {
-        guard section.policy != .searchOnly else { return }
+        guard !paused, section.policy != .searchOnly else { return }
         let group = members(section)
         presentation.toggle(section, members: group)
         updateExpansions()
@@ -267,16 +278,6 @@ extension Model {
         reconcile()
     }
 
-    func isSearchOnly(_ item: BarItem) -> Bool {
-        sections.contains { $0.id == item.sectionID && $0.policy == .searchOnly }
-    }
-
-    func requiresTracking(_ item: BarItem) -> Bool {
-        guard let section = sections.first(where: { $0.id == item.sectionID }) else { return false }
-        return !item.visible || section.policy == .temporarily || section.policy == .searchOnly ||
-            presentation.isTemporaryExpansion(section)
-    }
-
     private func catalog() {
         var running: [String: NSRunningApplication] = [:]
         for app in NSWorkspace.shared.runningApplications {
@@ -312,7 +313,7 @@ extension Model {
             items = updated
             forgetExcludedUsage()
         }
-        if authorized {
+        if authorized, !paused {
             presentation.observe(items: updated, sections: sections)
             updateExpansions()
             presence.update(items: updated, sections: sections, suspended: suspended)
@@ -360,12 +361,12 @@ extension Model {
                 do {
                     if needsRead {
                         needsRead = false
-                        try await accept(engine.read(recover: !recovered))
+                        try await accept(engine.read(recover: !recovered || paused))
                         recovered = true
                         catalog()
                         rebuild()
                     }
-                    guard !stopping, authorized else { continue }
+                    guard !stopping, authorized, !paused else { continue }
                     let changes = changesToApply()
                     guard !changes.isEmpty else { continue }
                     try await accept(engine.apply(changes))

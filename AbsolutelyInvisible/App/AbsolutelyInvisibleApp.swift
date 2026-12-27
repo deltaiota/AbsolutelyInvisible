@@ -75,6 +75,10 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
         SettingsController.shared.show(model)
     }
 
+    @objc private func toggleManagement() {
+        model.toggleManagement()
+    }
+
     private func showMenu() {
         guard let button = status?.button else { return }
         let menu = NSMenu()
@@ -84,7 +88,7 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
             return item
         }
         _ = add(String(localized: "Search Menu Bar…"), #selector(showSearch))
-        if model.authorized { addSections(to: menu) }
+        if model.authorized, !model.paused { addSections(to: menu) }
         menu.addItem(.separator())
         let combination = KeyboardShortcuts.getShortcut(for: .menuSearch)?.description ?? ""
         let caption = settingsText("Global Search Shortcut") + (combination.isEmpty ? "" : " (\(combination))")

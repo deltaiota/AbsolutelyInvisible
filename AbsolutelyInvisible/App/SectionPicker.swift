@@ -45,7 +45,7 @@ final class SectionPicker {
 
     private func makePanel(_ model: Model, anchor: CGRect, screen: CGRect) -> PickerPanel? {
         let groups = model.menuGroups().compactMap(\.section)
-        guard !groups.isEmpty else { return nil }
+        guard !model.paused, !groups.isEmpty else { return nil }
         return PickerPanel(
             groups: groups,
             expanded: Set(groups.filter(model.expanded).map(\.id)),

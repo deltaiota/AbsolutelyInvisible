@@ -2,6 +2,18 @@ import Foundation
 import XCTest
 
 final class StoreTests: XCTestCase {
+    func testPauseRestoresOnlyOwnedIconsAndAllowsReapplyingLayout() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true, "example.two": false])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        try store.apply(["example.one": false])
+        let paused = try store.snapshot(recover: true)
+        XCTAssertEqual(paused.states, ["example.one": true, "example.two": false])
+        XCTAssertTrue(paused.owned.isEmpty)
+        XCTAssertEqual(try store.apply(["example.one": false]).owned, ["example.one"])
+    }
+
     func testSecondWriterCannotUseSameJournalDirectory() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

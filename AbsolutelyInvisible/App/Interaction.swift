@@ -2,6 +2,12 @@ import AppKit
 import Defaults
 
 extension Model {
+    func requiresTracking(_ item: BarItem) -> Bool {
+        guard !paused, let section = sections.first(where: { $0.id == item.sectionID }) else { return false }
+        return !item.visible || section.policy == .temporarily || section.policy == .searchOnly ||
+            presentation.isTemporaryExpansion(section)
+    }
+
     enum MenuAction {
         case open, reveal, pin
     }
@@ -70,7 +76,6 @@ extension Model {
         guard action == .open else { return nil }
         if !trusted {
             interactionError = String(localized: "Allow Accessibility in System Settings to open menus.")
-            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         }
         return item.visible ? interactionError : String(localized: "Icon shown. Click it in the menu bar.")
     }
