@@ -12,6 +12,12 @@ struct ControlCenterPreferences {
     let readValue: () throws -> Data
     let replaceValue: (Data, Data) throws -> Void
 
+    static func decodeValue(_ value: Any?) throws -> Data {
+        guard let value else { throw StoreError.missingAccess }
+        guard let data = value as? Data else { throw StoreError.unsupportedFormat }
+        return data
+    }
+
     init() throws {
         guard let library = dlopen(nil, RTLD_NOW),
               let readSymbol = dlsym(library, "_CFPreferencesCopyValueWithContainer"),
@@ -30,11 +36,8 @@ struct ControlCenterPreferences {
         let host = kCFPreferencesAnyHost
 
         let readValue: () throws -> Data = {
-            guard flush(domain, user, host, container).boolValue,
-                  let data = copyValue(key, domain, user, host, container)?.takeRetainedValue() as? Data else {
-                throw StoreError.missingAccess
-            }
-            return data
+            guard flush(domain, user, host, container).boolValue else { throw StoreError.missingAccess }
+            return try Self.decodeValue(copyValue(key, domain, user, host, container)?.takeRetainedValue())
         }
         self.readValue = readValue
         self.replaceValue = { expected, replacement in

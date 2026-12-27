@@ -287,10 +287,10 @@ extension SwitchStore {
                   let identifier = bundle["_0"] as? String,
                   !identifier.isEmpty,
                   let entry = contents[index + 1] as? [String: Any],
-                  let allowed = entry["isAllowed"] as? Bool,
+                  let allowed = entry["isAllowed"] as? NSNumber, CFGetTypeID(allowed) == CFBooleanGetTypeID(),
                   positions[identifier] == nil else { throw StoreError.unsupportedFormat }
             positions[identifier] = index + 1
-            values[identifier] = allowed
+            values[identifier] = allowed.boolValue
         }
         return Parsed(contents: contents, positions: positions, values: values)
     }

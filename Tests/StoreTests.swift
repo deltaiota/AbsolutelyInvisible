@@ -2,6 +2,41 @@ import Foundation
 import XCTest
 
 final class StoreTests: XCTestCase {
+    func testPreferenceAccessAndFormatErrorsAreDistinct() throws {
+        XCTAssertThrowsError(try ControlCenterPreferences.decodeValue(nil)) {
+            XCTAssertEqual($0 as? SwitchStore.StoreError, .missingAccess)
+        }
+        XCTAssertThrowsError(try ControlCenterPreferences.decodeValue(["newFormat": true])) {
+            XCTAssertEqual($0 as? SwitchStore.StoreError, .unsupportedFormat)
+        }
+        XCTAssertEqual(try ControlCenterPreferences.decodeValue(Data([1])), Data([1]))
+    }
+
+    func testNumericSwitchCannotBeRewrittenAsBooleanDuringRecovery() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true])
+        do {
+            let store = try makeStore(directory: directory, preferences: preferences)
+            try store.apply(["example.one": false])
+        }
+        let contents: [Any] = [["bundle": ["_0": "example.one"]], ["isAllowed": 0]]
+        let data = try PropertyListSerialization.data(fromPropertyList: contents, format: .binary, options: 0)
+        do {
+            let store = try SwitchStore(
+                directory: directory,
+                read: { data },
+                replace: { _, _ in XCTFail("Unexpected write") }
+            )
+            XCTAssertThrowsError(try store.restore()) {
+                XCTAssertEqual($0 as? SwitchStore.StoreError, .unsupportedFormat)
+            }
+            XCTAssertThrowsError(try store.apply(["example.one": true]))
+        }
+        let reopened = try makeStore(directory: directory, preferences: preferences)
+        XCTAssertEqual(try reopened.snapshot(recover: true).states["example.one"], true)
+    }
+
     func testPauseRestoresOnlyOwnedIconsAndAllowsReapplyingLayout() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
