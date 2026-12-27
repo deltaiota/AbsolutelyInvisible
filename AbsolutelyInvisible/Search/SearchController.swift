@@ -31,6 +31,9 @@ final class SearchController {
     fileprivate func activate(_ item: BarItem, action: Model.MenuAction, session: SearchSession, frame: NSRect) {
         noticeFrame = NSRect(x: frame.minX, y: frame.maxY - 60, width: frame.width, height: 60)
         let current = request
+        let origin = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let query = session.query
+        let model = session.model
         if action == .open {
             dismissal = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(320))
@@ -39,10 +42,24 @@ final class SearchController {
             }
         }
         session.model
-            .open(item, action: action, fromSearch: true, context: session.context) { [weak self] message in
+            .open(item, action: action, fromSearch: true, context: session.context) { [weak self] result in
                 guard let self, current == request else { return }
                 clearNotice()
-                if let message { showNotice(message) }
+                switch result {
+                case .opened: break
+                case let .manual(message):
+                    if let message { showNotice(message) }
+                case let .failed(message):
+                    guard origin == NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                          let screen = NSScreen.screens.first(where: { $0.frame.contains(frame.origin) })
+                    else { return }
+                    let retry = SearchPanel(controller: self, index: index)
+                    panel = retry
+                    model.beginInspecting()
+                    retry.restore(model, frame: frame, screen: screen) {
+                        $0.restore(query: query, item: item, message: message)
+                    }
+                }
             }
     }
 
@@ -89,9 +106,18 @@ final class SearchSession {
     private(set) var results: [SearchIndex.Entry]
     private(set) var selectedID: String?
     @ObservationIgnored private var lastPointer = NSEvent.mouseLocation
+    var failure: String?
+
+    func restore(query: String, item: BarItem, message: String) {
+        self.query = query
+        selectedID = results.first { $0.id == item.id && $0.item.processIdentifier == item.processIdentifier }?.id
+        failure = message
+    }
+
     var query = "" {
         didSet {
             guard query != oldValue else { return }
+            failure = nil
             filter()
         }
     }
@@ -202,10 +228,21 @@ final class SearchPanel: NSPanel {
         let center = anchor?.midX ?? frame.midX
         left = min(max(center - Self.width / 2, frame.minX + 8), frame.maxX - Self.width - 8).rounded()
         top = anchor.map { min($0.minY, frame.maxY) - 5 } ?? (frame.maxY - frame.height * 0.16).rounded()
+        display(model, in: frame)
+    }
+
+    func restore(_ model: Model, frame: CGRect, screen: NSScreen, configure: (SearchSession) -> Void) {
+        left = frame.minX
+        top = frame.maxY
+        display(model, in: screen.visibleFrame, configure: configure)
+    }
+
+    private func display(_ model: Model, in frame: CGRect, configure: (SearchSession) -> Void = { _ in }) {
         let available = top - frame.minY - Self.headerHeight - Self.inset * 2
         capacity = min(8, max(1, Int(available / Self.rowHeight)))
         let state = SearchSession(model: model, panel: self)
         session = state
+        configure(state)
         fit(count: state.results.count)
         let host = NSHostingView(rootView: SearchView(session: state))
         host.sizingOptions = []
@@ -217,7 +254,7 @@ final class SearchPanel: NSPanel {
 
     func fit(count: Int) {
         let rows = CGFloat(min(capacity, max(1, count)))
-        let height = Self.headerHeight + rows * Self.rowHeight + Self.inset
+        let height = Self.headerHeight + rows * Self.rowHeight + Self.inset + (session?.failure == nil ? 0 : 24)
         let rect = NSRect(x: left, y: top - height, width: Self.width, height: height)
         if frame != rect { setFrame(rect, display: true) }
     }

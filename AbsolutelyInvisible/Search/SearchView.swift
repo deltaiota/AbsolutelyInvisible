@@ -20,6 +20,11 @@ struct SearchView: View {
             .onSubmit { session.submit() }
             .frame(height: SearchPanel.headerHeight)
 
+            if let failure = session.failure {
+                Text(failure).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading).padding(.horizontal, 10)
+                    .help(failure)
+            }
             if session.results.isEmpty {
                 emptyState
             } else {
@@ -45,7 +50,7 @@ struct SearchView: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .onChange(of: session.selectedID) {
+            .onChange(of: session.selectedID, initial: true) {
                 if let id = session.selectedID { proxy.scrollTo(id) }
             }
             .onChange(of: session.query) {

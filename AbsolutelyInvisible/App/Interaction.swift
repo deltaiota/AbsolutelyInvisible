@@ -8,17 +8,21 @@ extension Model {
             presentation.isTemporaryExpansion(section)
     }
 
+    enum MenuFeedback {
+        case opened, manual(String?), failed(String)
+    }
+
     enum MenuAction {
         case open, reveal, pin
     }
 
     func open(
         _ item: BarItem, action: MenuAction = .open, fromSearch: Bool = false, context: String? = nil,
-        feedback: @escaping (String?) -> Void = { _ in }
+        feedback: @escaping (MenuFeedback) -> Void = { _ in }
     ) {
         guard !isSearchOnly(item) || (fromSearch && action != .pin) else { return }
         guard action == .open || (item.manageable && authorized && !paused) else {
-            feedback(error ?? String(localized: "This item cannot be managed."))
+            feedback(.failed(error ?? String(localized: "This item cannot be managed.")))
             return
         }
         interaction?.cancel()
@@ -32,11 +36,11 @@ extension Model {
             await reveal(item.id)
             guard !Task.isCancelled else { return }
             if !items.contains(where: { $0.id == item.id && $0.visible }) {
-                feedback(error ?? String(localized: "The menu bar item did not become ready."))
+                feedback(.failed(error ?? String(localized: "The menu bar item did not become ready.")))
             } else if let target = access.target(for: item) {
                 await interact(item, target: target, action: action, context: context, feedback: feedback)
             } else {
-                feedback(MenuAccess.AccessError.applicationNotRunning.localizedDescription)
+                feedback(.failed(MenuAccess.AccessError.applicationNotRunning.localizedDescription))
             }
             guard !Task.isCancelled else { return }
             await reveal(nil)
@@ -45,7 +49,7 @@ extension Model {
 
     private func interact(
         _ item: BarItem, target: MenuAccess.Target, action: MenuAction, context: String?,
-        feedback: (String?) -> Void
+        feedback: (MenuFeedback) -> Void
     ) async {
         let trusted = AXIsProcessTrusted()
         let tracking = requiresTracking(item)
@@ -57,7 +61,7 @@ extension Model {
             do {
                 try await target.press(afterReveal: !item.visible)
                 guard !Task.isCancelled else { return }
-                feedback(nil)
+                feedback(.opened)
                 remember(item.id, context: context)
             } catch {
                 guard !Task.isCancelled else { return }
@@ -66,7 +70,14 @@ extension Model {
             }
         }
         if action == .reveal { remember(item.id, context: context) }
-        if manual { feedback(manualFeedback(item, action: action, trusted: trusted)) }
+        if manual {
+            let message = manualFeedback(item, action: action, trusted: trusted)
+            if trusted, item.visible, let message {
+                feedback(.failed(message))
+                return
+            }
+            feedback(.manual(message))
+        }
         guard tracking else { return }
         await target.waitForClose(manual: manual, trusted: trusted, monitor: monitor)
         if !manual, !Task.isCancelled { finishExpansion(item) }
