@@ -24,12 +24,15 @@ for flag in SURequireSignedFeed SURequireFeedBundleIdentifier SUVerifyUpdateBefo
     [[ $(info "$flag") == true ]]
 done
 
-sparkle/bin/generate_appcast --ed-key-file - --maximum-deltas 0 --download-url-prefix "$prefix" updates <<< "$key"
+notes=updates/AbsolutelyInvisible.md
+[[ $(head -1 "$notes") == "# Absolutely Invisible ${TAG#v}" ]]
+sparkle/bin/generate_appcast --ed-key-file - --embed-release-notes --maximum-deltas 0 --download-url-prefix "$prefix" updates <<< "$key"
 sparkle/bin/sign_update --verify --ed-key-file - "$feed" <<< "$key"
 xml() { xmllint --nonet --xpath "string($1)" "$feed"; }
 [[ $(xml '/rss/channel/*[local-name()="bundleIdentifier"]') == d.iota.AbsolutelyInvisible ]]
 [[ $(xml '/rss/channel/item/*[local-name()="version"]') == "$(info CFBundleVersion)" ]]
 [[ $(xml '/rss/channel/item/enclosure/@url') == "${prefix}AbsolutelyInvisible.zip" ]]
+[[ $(xml '/rss/channel/item/description') == *"Absolutely Invisible ${TAG#v}"* ]]
 signature=$(xml '/rss/channel/item/enclosure/@*[local-name()="edSignature"]')
 [[ -n "$signature" ]]
 sparkle/bin/sign_update --verify --ed-key-file - "$archive" "$signature" <<< "$key"
