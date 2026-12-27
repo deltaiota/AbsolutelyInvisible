@@ -46,8 +46,7 @@ final class Model {
     private var worker: Task<Void, Never>?
     private(set) var revealing: String?
     var interaction: Task<Void, Never>?
-    private var watcher: NSKeyValueObservation?
-    private var scheduledRefresh: Task<Void, Never>?
+    @ObservationIgnored private let launches = ApplicationMonitor()
     private var expiry: Task<Void, Never>?
     private var deadline: ContinuousClock.Instant?
     @ObservationIgnored private(set) var applications: [String: NSRunningApplication] = [:]
@@ -65,16 +64,14 @@ final class Model {
                   presentation.armNextAppearance(item, pid: pid, sections: sections) else { return }
             reconcile()
         }
+        updateLaunches()
         requestRead()
-        watcher = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
-            Task { @MainActor in self?.scheduleRefresh() }
-        }
         observeWorkspace()
         refreshConditions()
     }
 
     @objc func resumeSession() {
-        scheduledRefresh?.cancel()
+        launches.cancelRefresh()
         interaction?.cancel()
         revealing = nil
         presence.stop()
@@ -93,8 +90,7 @@ final class Model {
             try engine.restore()
             expansion.stop()
             presence.stop()
-            watcher?.invalidate()
-            scheduledRefresh?.cancel()
+            launches.update(.none, model: self)
             expiry?.cancel()
         } catch {
             stopping = false
@@ -220,12 +216,14 @@ final class Model {
 extension Model {
     func beginInspecting() {
         inspectorCount += 1
+        updateLaunches()
         refresh()
     }
 
     func endInspecting() {
         inspectorCount -= 1
         guard inspectorCount == 0 else { return }
+        updateLaunches()
         access.stopDiscovery()
         icons.removeAll()
     }
@@ -240,16 +238,11 @@ extension Model {
         return icon
     }
 
-    private func scheduleRefresh() {
-        // With no rules, overrides or visible UI, app launches cannot affect our layout.
-        runningChanged()
-        guard inspectorCount > 0 || !snapshot.owned.isEmpty || !layout.assignments.isEmpty ||
-            sections.contains(where: { !$0.rule.isEmpty }) else { return }
-        scheduledRefresh?.cancel()
-        scheduledRefresh = Task {
-            try? await Task.sleep(for: .milliseconds(650), tolerance: .milliseconds(150))
-            if !Task.isCancelled { requestRead() }
-        }
+    private func updateLaunches() {
+        let interest = layout.launchInterest(
+            inspecting: inspectorCount > 0, managing: !management.restores, hasOverrides: !snapshot.owned.isEmpty
+        )
+        launches.update(interest, model: self)
     }
 
     func refresh() {
@@ -257,7 +250,7 @@ extension Model {
         requestRead()
     }
 
-    @objc private func requestRead() {
+    func requestRead() {
         needsRead = true
         reconcile()
     }
@@ -281,6 +274,7 @@ extension Model {
     }
 
     private func rebuild() {
+        updateLaunches()
         var updated: [BarItem] = []
         for (id, app) in applications {
             let managed = snapshot.owned.contains(id) || snapshot.states[id] == true
@@ -380,6 +374,7 @@ extension Model {
     func toggleManagement() {
         management = management == .paused ? .resuming : .pausing
         Defaults[.managementPaused] = true
+        updateLaunches()
         interaction?.cancel()
         revealing = nil
         expansion.stop()

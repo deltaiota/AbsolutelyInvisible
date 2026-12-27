@@ -1,5 +1,40 @@
 import AppKit
 
+@MainActor
+final class ApplicationMonitor {
+    private var interest: Layout.LaunchInterest = .none
+    private var watcher: NSKeyValueObservation?
+    private var refresh: Task<Void, Never>?
+
+    func update(_ interest: Layout.LaunchInterest, model: Model) {
+        guard self.interest != interest else { return }
+        self.interest = interest
+        if interest != .catalog { cancelRefresh() }
+        guard interest != .none else {
+            watcher = nil
+            return
+        }
+        guard watcher == nil else { return }
+        watcher = NSWorkspace.shared.observe(\.runningApplications) { [weak self, weak model] _, _ in
+            Task { @MainActor in
+                guard let self, let model, self.interest != .none else { return }
+                model.runningChanged()
+                guard self.interest == .catalog else { return }
+                self.refresh?.cancel()
+                self.refresh = Task {
+                    try? await Task.sleep(for: .milliseconds(650), tolerance: .milliseconds(150))
+                    if !Task.isCancelled { model.requestRead() }
+                }
+            }
+        }
+    }
+
+    func cancelRefresh() {
+        refresh?.cancel()
+        refresh = nil
+    }
+}
+
 extension Model {
     func observeWorkspace() {
         let center = NSWorkspace.shared.notificationCenter

@@ -146,6 +146,17 @@ struct Layout: Codable {
         }
     }
 
+    enum LaunchInterest { case none, conditions, catalog }
+
+    func launchInterest(inspecting: Bool, managing: Bool, hasOverrides: Bool) -> LaunchInterest {
+        // Missing owners stay journaled until their next launch, even while paused.
+        if inspecting || hasOverrides { return .catalog }
+        guard managing else { return .none }
+        if assignments.keys.contains(where: { !pinned.contains($0) }) ||
+            sections.contains(where: { !$0.rule.isEmpty }) { return .catalog }
+        return sections.contains { $0.policy == .running && !$0.triggers.isEmpty } ? .conditions : .none
+    }
+
     func searchOnlyIDs(_ items: [BarItem]) -> Set<String> {
         let privateSections = Set(sections.lazy.filter { $0.policy == .searchOnly }.map(\.id))
         guard !privateSections.isEmpty else { return [] }

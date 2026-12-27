@@ -2,6 +2,27 @@ import Foundation
 import XCTest
 
 final class LayoutTests: XCTestCase {
+    func testLaunchInterestPreservesRecoveryAndIgnoresDormantAssignments() {
+        var layout = Layout()
+        func interest(managing: Bool = true) -> Layout.LaunchInterest {
+            layout.launchInterest(inspecting: false, managing: managing, hasOverrides: false)
+        }
+        XCTAssertEqual(interest(), .none)
+        layout.assignments["tool"] = layout.sections[1].id
+        XCTAssertEqual(interest(), .catalog)
+        XCTAssertEqual(interest(managing: false), .none)
+        layout.pinned.insert("tool")
+        XCTAssertEqual(interest(), .none)
+        layout.sections[1].policy = .running
+        layout.sections[1].triggers = ["editor": "Editor"]
+        XCTAssertEqual(interest(), .conditions)
+        layout.sections[1].rule = "Tool"
+        XCTAssertEqual(interest(), .catalog)
+        XCTAssertEqual(interest(managing: false), .none)
+        XCTAssertEqual(layout.launchInterest(inspecting: true, managing: false, hasOverrides: false), .catalog)
+        XCTAssertEqual(layout.launchInterest(inspecting: false, managing: false, hasOverrides: true), .catalog)
+    }
+
     func testDefaultLayoutUsesFlexiblePolicies() {
         let layout = Layout()
 
