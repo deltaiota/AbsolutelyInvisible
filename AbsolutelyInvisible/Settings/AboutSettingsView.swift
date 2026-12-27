@@ -49,6 +49,7 @@ struct AboutSettingsView: View {
             LuminareSection {
                 LuminareButtonRow {
                     Button(AppUpdates.title) { AppUpdates.check() }
+                        .disabled(!AppUpdates.canCheck)
                 }
                 .luminareRoundingBehavior(top: true, bottom: true)
             }
