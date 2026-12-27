@@ -45,16 +45,22 @@ final class ExpansionMonitor {
             if tracking == nil { onAbandoned?() }
             return
         }
+        track(point)
+    }
+
+    private func track(_ point: CGPoint) {
         guard AXIsProcessTrusted() else { return }
         tracking?.cancel()
         tracking = Task { [weak self, candidates] in
             defer { if !Task.isCancelled { self?.tracking = nil } }
-            for item in candidates {
+            for item in candidates where item.visible {
                 guard !Task.isCancelled else { return }
                 let target = MenuAccess.Target(pid: item.processIdentifier)
                 guard await target.contains(point) else { continue }
+                guard !Task.isCancelled else { return }
                 let monitor = await MenuCloseMonitor.start(pid: item.processIdentifier)
                 defer { monitor?.stop() }
+                guard !Task.isCancelled else { return }
                 await target.waitForClose(manual: false, trusted: true, monitor: monitor)
                 if !Task.isCancelled { self?.onFinished?(item) }
                 return

@@ -19,6 +19,7 @@ final class SearchController {
         }
         request += 1
         clearNotice()
+        model.cancelMenuInteraction()
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main
         else { return }

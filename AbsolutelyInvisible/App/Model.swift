@@ -172,7 +172,7 @@ final class Model {
         let groups = sections.filter { presentation.isTemporaryExpansion($0) }
         guard !groups.isEmpty else { expansion.stop(); return }
         expansion.update(items.filter { item in
-            item.manageable && item.visible && groups.contains { $0.id == item.sectionID }
+            item.manageable && groups.contains { $0.id == item.sectionID }
         })
     }
 

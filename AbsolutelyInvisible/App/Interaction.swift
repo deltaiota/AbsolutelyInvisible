@@ -2,6 +2,15 @@ import AppKit
 import Defaults
 
 extension Model {
+    func cancelMenuInteraction() {
+        guard let interaction else { return }
+        interaction.cancel()
+        self.interaction = nil
+        if revealing != nil {
+            self.interaction = Task { await reveal(nil) }
+        }
+    }
+
     func dismissExpansions() {
         presentation.endExpansions()
         expansion.stop()
