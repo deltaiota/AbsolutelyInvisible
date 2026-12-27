@@ -130,7 +130,7 @@ struct Layout: Codable {
     init() {
         self.sections = [
             BarSection(name: String(localized: "Notifications"), symbol: "bell", policy: .whenAppearing),
-            BarSection(name: String(localized: "More"), symbol: "square.grid.2x2"),
+            BarSection(name: String(localized: "Infrequent"), symbol: "square.grid.2x2"),
             Self.invisible
         ]
     }
@@ -147,13 +147,22 @@ struct Layout: Codable {
         if sections.count >= 2, sections[0].policy == .whenAppearing, sections[1].policy == .onDemand,
            sections[0].rule.isEmpty, sections[1].rule.isEmpty,
            [["Notifications", "Tools"], ["通知", "工具"]].contains(sections.prefix(2).map(\.name)) {
-            sections[1].name = String(localized: "More")
+            sections[1].name = String(localized: "Infrequent")
             sections[1].symbol = "square.grid.2x2"
         }
         if !sections
             .contains(where: { $0.policy == .searchOnly || ["Always Invisible", "始终隐身"].contains($0.name) }) {
             sections.append(Self.invisible)
         }
+    }
+
+    mutating func reorderSection(_ id: UUID, before anchor: UUID?) -> Bool {
+        guard let source = sections.firstIndex(where: { $0.id == id }) else { return false }
+        let target = anchor.flatMap { id in sections.firstIndex { $0.id == id } } ?? sections.endIndex
+        guard anchor == nil || target < sections.endIndex, target != source, target != source + 1 else { return false }
+        let section = sections.remove(at: source)
+        sections.insert(section, at: target > source ? target - 1 : target)
+        return true
     }
 
     enum LaunchInterest { case none, conditions, catalog }

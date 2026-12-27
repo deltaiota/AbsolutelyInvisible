@@ -8,18 +8,12 @@ func settingsText(_ key: String.LocalizationValue) -> String {
     String(localized: key, table: "InvisibleSettings")
 }
 
-private enum IconScrollTarget: Hashable {
-    case noMatches
-    case always
-    case section(UUID)
-    case unavailable
-}
-
 struct SettingsView: View {
     let model: Model
     @Environment(\.luminareTitleBarHeight) private var titleBarHeight
     @Environment(\.luminareAnimation) private var animation
     @Default(.showSettingsInspector) private var prefersInspector
+    @Default(.hasPickedSection) private var hasPickedSection
     private var canInspect: Bool { model.state != .preparing && !model.needsAccess }
     private var showsInspector: Bool { tab == .sections && canInspect && prefersInspector }
     @State private var tab: SettingsTab
@@ -36,6 +30,7 @@ struct SettingsView: View {
     @State private var editingName: UUID?
     @State private var nameDraft = ""
     @FocusState private var focusedName: UUID?
+    @State private var renameFrame = CGRect.zero
 
     @State private var drag = StripDrag()
     @State private var iconViewport: CGRect = .zero
@@ -62,14 +57,10 @@ struct SettingsView: View {
                     tab.icon
                     Text(tab.title).font(.title2.weight(.semibold))
                     Spacer()
-                    if tab == .sections, !canInspect, !model.canUndoMove {
+                    if tab == .sections, !canInspect {
                         newSectionButton.buttonStyle(.luminareToolbar)
                     } else if tab == .sections {
                         LuminareToolbarButtonGroup {
-                            if model.canUndoMove {
-                                headerButton(.arrowUturnBackward, settingsText("Undo Move")) { model.undoMove() }
-                                    .keyboardShortcut("z", modifiers: .command)
-                            }
                             newSectionButton
                             if canInspect { inspectorButton }
                         }
@@ -88,8 +79,12 @@ struct SettingsView: View {
                         Spacer()
                         LuminareSearchField(settingsText("Find an icon…"), text: $query)
                             .frame(width: 210)
-                        headerButton(.arrowClockwise, settingsText("Refresh")) { model.refresh() }
-                            .buttonStyle(.luminareToolbar)
+                        LuminareToolbarButtonGroup {
+                            headerButton(.arrowUturnBackward, settingsText("Undo Move")) { model.undoMove() }
+                                .keyboardShortcut("z", modifiers: .command)
+                                .disabled(!model.canUndoMove)
+                            headerButton(.arrowClockwise, settingsText("Refresh")) { model.refresh() }
+                        }
                     }
                     .padding(.trailing, 8)
                 }
@@ -108,6 +103,9 @@ struct SettingsView: View {
             }
         }
         .coordinateSpace(name: "board")
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named("board")).onEnded { event in
+            if let editingName, !renameFrame.contains(event.location) { finishRenaming(editingName) }
+        }, isEnabled: editingName != nil)
         .onExitCommand { drag.cancel() }
         .onReceive(NotificationCenter.default.publisher(
             for: SettingsController.showPermissions,
@@ -132,9 +130,13 @@ struct SettingsView: View {
             if let oldValue, oldValue != newValue { finishRenaming(oldValue) }
         }
         .ignoresSafeArea()
-        .sheet(item: $editor) { section in
-            SectionEditor(section: section, model: model)
+        .luminareModal(isPresented: Binding(
+            get: { editor != nil }, set: { if !$0 { editor = nil } }
+        )) {
+            if let editor { SectionEditor(section: editor, model: model) }
         }
+        .luminareModalStyle(.sheet)
+        .luminareModalClosesOnDefocus(false)
         .alert(settingsText("Remove Section?"), isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         ), presenting: removing) { section in
@@ -162,11 +164,13 @@ struct SettingsView: View {
                 } header: {
                     sectionHeader(section)
                 }
+                .modifier(SectionDropTarget(model: model, id: section.id))
             }
             if model.sections.isEmpty {
                 Button(settingsText("New Section"), action: addSection)
             }
         }
+        .animation(animation, value: model.sections.map(\.id))
     }
 
     private var newSectionButton: some View {
@@ -195,8 +199,12 @@ private extension SettingsView {
             Text(settingsText("Open an app with a menu bar icon to get started."))
         } else if managed.allSatisfy({ $0.sectionID == nil }),
                   let target = model.sections.first(where: { $0.policy == .onDemand && !model.expanded($0) }) {
-            let hint = settingsText("Drag an icon to “%@” to hide it. Click the menu bar arrows to find it again.")
+            let hint = settingsText("Drag an icon to “%@” to hide it. Click our menu bar icon to search.")
             Text(verbatim: String(format: hint, target.name))
+        } else if !hasPickedSection, managed.contains(where: {
+            $0.sectionID != nil && !model.isSearchOnly($0)
+        }) {
+            Text(String(localized: "Drag down from the menu bar icon to switch sections"))
         } else if !model.sections.isEmpty {
             Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
         }
@@ -211,12 +219,10 @@ private extension SettingsView {
             unavailable.first { $0.matchesIcon(term) })
         return ScrollViewReader { proxy in
             LuminareForm {
-                if tab != .general {
-                    if model.state.message != nil {
-                        LuminareSection { AccessRow(model: model) }
-                    } else if let error = model.interactionError {
-                        Text(error).font(.callout).foregroundStyle(.secondary)
-                    }
+                if model.state.message != nil {
+                    LuminareSection { AccessRow(model: model) }
+                } else if !model.interactionNeedsAccessibility, let error = model.interactionError {
+                    Text(error).font(.callout).foregroundStyle(.secondary)
                 }
                 if !term.isEmpty, match == nil {
                     Text(settingsText("No matching icons"))
@@ -246,6 +252,9 @@ private extension SettingsView {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("board")) } action: {
                 iconViewport = $0
             }
+            .animation(drag.active == nil ? animation : nil, value: managed.map(\.sectionID))
+            .animation(drag.active == nil ? animation : nil, value: managed.map(\.id))
+            .animation(animation, value: model.sections.map(\.id))
             .onPreferenceChange(StripFrames.self) { frames in
                 drag.frames = frames
             }
@@ -257,6 +266,7 @@ private extension SettingsView {
                     proxy.scrollTo(IconScrollTarget.noMatches)
                 }
             }
+            .modifier(MenuPermissionAlert(model: model))
             .onChange(of: drag.active?.point) { _, point in
                 autoScroll(point, with: proxy)
             }
@@ -295,8 +305,11 @@ private extension SettingsView {
                     .fontWeight(.medium)
                     .focused($focusedName, equals: section.id)
                     .onSubmit { focusedName = nil }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("board")) } action: { renameFrame = $0 }
             } else {
                 Text(section.name).fontWeight(.medium).lineLimit(1).help(section.name)
+                    .onTapGesture(count: 2) { beginRenaming(section) }
+                    .draggable(section.id.uuidString) { Label(section.name, systemImage: section.symbol) }
             }
             if !section.rule.isEmpty {
                 Image(systemSymbol: .wandAndSparkles)

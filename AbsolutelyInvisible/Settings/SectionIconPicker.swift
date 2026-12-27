@@ -35,9 +35,17 @@ struct SectionIconPicker: View {
                     } label: {
                         Image(systemName: symbol)
                             .font(.system(size: 15))
+                            .foregroundStyle(section.symbol == symbol ? Color.accentColor : .primary)
                             .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                            .overlay {
+                                if section.symbol == symbol {
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .strokeBorder(.tint, lineWidth: 1.5)
+                                }
+                            }
                     }
-                    .buttonStyle(.luminare(tinted: section.symbol == symbol))
+                    .buttonStyle(.plain)
                     .accessibilityAddTraits(section.symbol == symbol ? .isSelected : [])
                 }
             }

@@ -2,6 +2,30 @@ import CoreFoundation
 import Darwin
 import Foundation
 
+extension SwitchStore.Parsed {
+    // Control Center may still associate a signed installation solely with an ad-hoc debug executable.
+    mutating func updateLocation(_ id: String, hiding: Bool, installed: (String) -> Bool, restoring: Bool) -> Bool? {
+        guard let index = positions[id], var entry = contents[index] as? [String: Any],
+              var locations = entry["menuItemLocations"] as? [[String: Any]], !locations.isEmpty else { return nil }
+        let location = ["bundle": ["_0": id]]
+        if hiding {
+            guard locations.allSatisfy({ item in
+                guard let path = (item["adhocBinary"] as? [String: [String: String]])?["_0"]?["relative"],
+                      let url = URL(string: path), url.isFileURL else { return false }
+                return !url.path.hasPrefix("/Applications/")
+            }), installed(id) else { return nil }
+            locations.append(location)
+        } else {
+            guard restoring, locations.count > 1, let last = locations.last,
+                  NSDictionary(dictionary: last).isEqual(to: location) else { return nil }
+            locations.removeLast()
+        }
+        entry["menuItemLocations"] = locations
+        contents[index] = entry
+        return hiding ? true : nil
+    }
+}
+
 struct ControlCenterPreferences {
     private typealias StoreError = SwitchStore.StoreError
     private typealias Read = @convention(c) (CFString, CFString, CFString, CFString, CFString)

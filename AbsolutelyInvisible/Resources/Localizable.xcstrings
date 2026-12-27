@@ -27,6 +27,7 @@
         }
       }
     },
+    "Drag down from the menu bar icon to switch sections": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"按住菜单栏图标下拖，松手切换分区"}}}},
     "Click to search. Drag down for sections. Right-click for options.": {
       "localizations": {
         "zh-Hans": {
@@ -107,12 +108,12 @@
         }
       }
     },
-    "More": {
+    "Infrequent": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更多"
+            "value": "不常用"
           }
         }
       }
@@ -147,12 +148,12 @@
         }
       }
     },
-    "Allow Accessibility in System Settings to open menus.": {
+    "Allow System & App Protection Override in System Settings to open menus.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在系统设置中允许辅助功能权限以打开菜单。"
+            "value": "请在系统设置的“系统与App保护覆盖”中允许绝对隐身打开菜单。"
           }
         }
       }

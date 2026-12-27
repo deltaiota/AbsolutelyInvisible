@@ -2,6 +2,31 @@ import Foundation
 import XCTest
 
 extension StoreTests {
+    func testSignedReplacementLocationSurvivesInterruptedWriteAndRestores() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["tool": true])
+        let owner = ["bundle": ["_0": "tool"]]
+        let old = ["adhocBinary": ["_0": ["relative": "file:///tmp/Debug/Tool"]]]
+        let entry: [String: Any] = ["isAllowed": true, "menuItemLocations": [old]]
+        let data = try PropertyListSerialization.data(fromPropertyList: [owner, entry], format: .binary, options: 0)
+        try preferences.replace(preferences.read(), with: data)
+        let store = try makeStore(directory: directory, preferences: preferences)
+        func locations() throws -> NSArray {
+            let raw = try PropertyListSerialization.propertyList(from: preferences.read(), format: nil)
+            return try XCTUnwrap((raw as? [[String: Any]])?.last?["menuItemLocations"] as? NSArray)
+        }
+        try store.apply(["tool": false])
+        XCTAssertEqual(try locations(), [old] as NSArray)
+        try store.restore()
+        preferences.fault = .afterWrite
+        XCTAssertThrowsError(try store.apply(["tool": false], installed: { $0 == "tool" }))
+        XCTAssertEqual(try locations(), [old, owner] as NSArray)
+        preferences.fault = nil
+        XCTAssertEqual(try store.snapshot(recover: true).states["tool"], true)
+        XCTAssertEqual(try locations(), [old] as NSArray)
+    }
+
     func testDamagedJournalBlocksWritesAndPreservesEvidence() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

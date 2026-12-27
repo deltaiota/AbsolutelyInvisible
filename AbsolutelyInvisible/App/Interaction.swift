@@ -42,6 +42,7 @@ extension Model {
         }
         interaction?.cancel()
         interactionError = nil
+        interactionNeedsAccessibility = false
         if action == .pin {
             togglePin(item)
             interaction = Task { await reveal(nil) }
@@ -83,7 +84,7 @@ extension Model {
             } catch {
                 guard !Task.isCancelled else { return }
                 manual = true
-                interactionError = error.localizedDescription
+                recordMenuFailure(error)
             }
         }
         if action == .reveal { remember(item.id, context: context) }
@@ -100,10 +101,20 @@ extension Model {
         if !manual, !Task.isCancelled { finishExpansion(item) }
     }
 
+    private func recordMenuFailure(_ error: Error) {
+        if let accessError = error as? MenuAccess.AccessError, case .pressFailed(.apiDisabled) = accessError {
+            interactionNeedsAccessibility = true
+        }
+        interactionError = error.localizedDescription
+    }
+
     private func manualFeedback(_ item: BarItem, action: MenuAction, trusted: Bool) -> String? {
         guard action == .open else { return nil }
         if !trusted {
-            interactionError = String(localized: "Allow Accessibility in System Settings to open menus.")
+            interactionNeedsAccessibility = true
+            interactionError = String(
+                localized: "Allow System & App Protection Override in System Settings to open menus."
+            )
         }
         return item.visible ? interactionError : String(localized: "Icon shown. Click it in the menu bar.")
     }

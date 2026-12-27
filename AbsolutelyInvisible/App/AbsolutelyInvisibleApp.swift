@@ -1,4 +1,5 @@
 import AppKit
+import Defaults
 import KeyboardShortcuts
 import Observation
 import SFSafeSymbols
@@ -26,7 +27,12 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let title = String(localized: "Absolutely Invisible")
-        item.button?.image = NSImage(systemSymbol: .chevronLeft2, accessibilityDescription: title)
+        Task { @MainActor in
+            for await icon in Defaults.updates(.statusIcon) {
+                item.button?.image = NSImage(systemSymbolName: icon.symbol, accessibilityDescription: title)
+                    ?? NSImage(systemSymbol: .chevronLeft2, accessibilityDescription: title)
+            }
+        }
         item.button?
             .toolTip = String(localized: "Click to search. Drag down for sections. Right-click for options.")
         item.button?.target = self
@@ -162,20 +168,9 @@ private extension AbsolutelyInvisibleApp {
         let groups = model.menuGroups()
         guard !groups.isEmpty else { return }
         menu.addItem(.separator())
-        let sections = groups.compactMap(\.section)
-        for start in stride(from: 0, to: sections.count, by: 6) {
-            let row = NSMenu()
-            row.presentationStyle = .palette
-            row.selectionMode = .selectAny
-            for section in sections.dropFirst(start).prefix(6) {
-                let button = row.addItem(withTitle: section.name, action: #selector(toggle(_:)), keyEquivalent: "")
-                button.target = self
-                button.representedObject = section.id
-                button.image = NSImage(systemSymbolName: section.symbol, accessibilityDescription: section.name)
-                button.toolTip = section.name
-                button.state = model.expanded(section) ? .on : .off
-            }
-            menu.addItem(withTitle: settingsText("Sections"), action: nil, keyEquivalent: "").submenu = row
+        if !Defaults[.hasPickedSection], groups.contains(where: { $0.section != nil }) {
+            let hint = String(localized: "Drag down from the menu bar icon to switch sections")
+            menu.addItem(.sectionHeader(title: hint))
         }
         for group in groups {
             let name = group.section?.name ?? settingsText("Always Visible")
@@ -192,12 +187,6 @@ private extension AbsolutelyInvisibleApp {
             }
             branch.submenu = apps
         }
-    }
-
-    @objc func toggle(_ item: NSMenuItem) {
-        guard let id = item.representedObject as? UUID,
-              let section = model.sections.first(where: { $0.id == id }) else { return }
-        model.toggle(section)
     }
 
     @objc func selectApp(_ item: NSMenuItem) {

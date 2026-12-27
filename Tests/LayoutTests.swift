@@ -2,6 +2,23 @@ import Foundation
 import XCTest
 
 final class LayoutTests: XCTestCase {
+    func testReorderChangesRulePriorityWithoutMovingManualAssignments() throws {
+        var layout = Layout()
+        let ids = layout.sections.map(\.id)
+        layout.sections[0].rule = "Editor"
+        layout.sections[1].rule = "Editor"
+        layout.assignments["manual"] = ids[0]
+        XCTAssertTrue(layout.reorderSection(ids[0], before: nil))
+        XCTAssertEqual(layout.section(for: "app", name: "Editor"), ids[1])
+        XCTAssertEqual(layout.section(for: "manual", name: "Editor"), ids[0])
+        layout = try JSONDecoder().decode(Layout.self, from: JSONEncoder().encode(layout))
+        XCTAssertEqual(layout.sections.map(\.id), [ids[1], ids[2], ids[0]])
+        XCTAssertFalse(layout.reorderSection(ids[0], before: UUID()))
+        XCTAssertFalse(layout.reorderSection(ids[1], before: ids[2]))
+        XCTAssertTrue(layout.reorderSection(ids[0], before: ids[1]))
+        XCTAssertEqual(layout.sections.map(\.id), ids)
+    }
+
     func testAnyKeywordMatchesAndClearingRestoresNextRule() throws {
         var layout = Layout()
         layout.sections[0].keywords = [" Docker ", "", "orb", "docker", "A,B"]
@@ -41,7 +58,7 @@ final class LayoutTests: XCTestCase {
         let layout = Layout()
 
         XCTAssertEqual(layout.sections.map(\.policy), [.whenAppearing, .onDemand, .searchOnly])
-        XCTAssertEqual(layout.sections[1].name, String(localized: "More"))
+        XCTAssertEqual(layout.sections[1].name, String(localized: "Infrequent"))
         XCTAssertEqual(layout.sections[2].name, String(localized: "Always Invisible"))
     }
 
@@ -96,7 +113,7 @@ final class LayoutTests: XCTestCase {
          "assignments":{"app":"00000000-0000-0000-0000-000000000010"}}
         """#.utf8)
         var layout = try JSONDecoder().decode(Layout.self, from: data)
-        XCTAssertEqual(layout.sections[1].name, String(localized: "More"))
+        XCTAssertEqual(layout.sections[1].name, String(localized: "Infrequent"))
         XCTAssertEqual(layout.section(for: "app", name: "App"), layout.sections[1].id)
         XCTAssertEqual(layout.sections[2].name, "Tools")
         let invisible = try XCTUnwrap(layout.sections.first { $0.policy == .searchOnly })

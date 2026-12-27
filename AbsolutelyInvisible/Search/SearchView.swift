@@ -8,17 +8,23 @@ struct SearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LuminareSearchField(
-                String(localized: "Search menu bar apps", table: "Search"),
-                text: $session.query,
-                prompt: Text(String(localized: "Search apps or sections", table: "Search"))
-            )
-            .font(.system(size: 16))
-            .luminareMinHeight(36)
-            .luminareCornerRadius(11)
-            .luminareRoundingBehavior(top: true, bottom: true)
-            .onSubmit { session.submit() }
+            HStack(spacing: 11) {
+                Image(systemSymbol: .magnifyingglass)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                TextField(
+                    String(localized: "Search menu bar apps", table: "Search"),
+                    text: $session.query,
+                    prompt: Text(String(localized: "Search apps or sections", table: "Search"))
+                )
+                .textFieldStyle(.plain)
+                .font(.system(size: 18))
+                .onSubmit { session.submit() }
+            }
+            .padding(.horizontal, 14)
             .frame(height: SearchPanel.headerHeight)
+            .overlay(alignment: .bottom) { Divider().opacity(0.45) }
 
             if let failure = session.failure {
                 Text(failure).font(.callout).foregroundStyle(.secondary).lineLimit(1)
@@ -31,10 +37,9 @@ struct SearchView: View {
                 results
             }
         }
-        .luminareCornerRadius(10)
         .padding(.horizontal, SearchPanel.inset)
         .padding(.bottom, SearchPanel.inset)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
         .onChange(of: session.model.items) { session.refresh() }
         .onChange(of: session.model.sections) { session.refresh() }
     }
@@ -117,7 +122,7 @@ struct SearchView: View {
         let item = entry.item
         let selected = session.selectedID == item.id
         return Button { session.open(item) } label: {
-            HStack(spacing: 9) {
+            HStack(spacing: 10) {
                 if let icon = session.model.icon(for: item) {
                     Image(nsImage: icon).resizable().scaledToFit().frame(width: 26, height: 26)
                 } else {
@@ -128,12 +133,17 @@ struct SearchView: View {
                 metadata(entry, selected: selected)
                     .layoutPriority(1)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 11)
             .frame(height: SearchPanel.rowHeight)
+            .background {
+                if selected {
+                    MenuSelectionHighlight()
+                }
+            }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.luminare(tinted: selected))
-        .luminareRoundingBehavior(top: true, bottom: true)
+        .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.12), value: selected)
         .focusable(false)
         .help([item.name, entry.section, item.id].compactMap { $0 }.joined(separator: " · "))
         .contextMenu {

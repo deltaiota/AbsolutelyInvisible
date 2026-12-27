@@ -148,15 +148,18 @@ final class MenuAccess {
                 if trusted, handle == nil { handle = menuExtra(for: pid) }
             }
             // A successful press can return before the menu or popover is on screen.
-            let deadline = ContinuousClock.now + .milliseconds(450)
+            let deadline = ContinuousClock.now + .seconds(10)
             var tracking = false
             while !Task.isCancelled {
                 if interacting() {
                     tracking = true
-                } else if manual || tracking || ContinuousClock.now >= deadline {
+                } else if manual || ContinuousClock.now >= deadline {
                     return
+                } else if tracking {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    guard !Task.isCancelled, interacting() else { return }
                 }
-                if await MenuCloseMonitor.wait(monitor, tracking: tracking) {
+                if await MenuCloseMonitor.wait(monitor, tracking: true) {
                     guard await remainsOpenAfterClose() else { return }
                     tracking = true
                 }

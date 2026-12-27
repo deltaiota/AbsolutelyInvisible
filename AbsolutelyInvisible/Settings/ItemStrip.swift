@@ -2,6 +2,13 @@ import Luminare
 import SFSafeSymbols
 import SwiftUI
 
+enum IconScrollTarget: Hashable {
+    case noMatches
+    case always
+    case section(UUID)
+    case unavailable
+}
+
 struct StripFrames: PreferenceKey {
     static let defaultValue: [UUID?: CGRect] = [:]
 
@@ -78,6 +85,7 @@ struct ItemStrip: View {
     @Environment(StripDrag.self) private var drag
     @State private var frame: CGRect = .zero
     @GestureState private var dragging = false
+    @State private var placementID: String?
     var emptyLabel: Label<Text, Image>?
 
     private var insertion: Int? {
@@ -184,10 +192,18 @@ struct ItemStrip: View {
             .contentShape(Rectangle())
         return Group {
             if searchOnly, item.manageable {
-                Menu { placementActions(item) } label: { label }
-                    .menuStyle(.button)
+                Button { placementID = item.id } label: { label }
                     .buttonStyle(.luminareIcon)
-                    .menuIndicator(.hidden)
+                    .popover(isPresented: Binding(
+                        get: { placementID == item.id }, set: { if !$0 { placementID = nil } }
+                    )) {
+                        ScrollView {
+                            VStack { placementActions(item) }
+                                .buttonStyle(.luminare)
+                                .padding(8)
+                        }
+                        .frame(width: 250, height: min(320, CGFloat(model.sections.count + 1) * 44))
+                    }
             } else {
                 Button { model.open(item) } label: { label }
                     .buttonStyle(.luminareIcon)
@@ -201,10 +217,8 @@ struct ItemStrip: View {
         .accessibilityHint(hint)
         .help("\(item.name) — \(hint)")
         .contextMenu {
-            if !searchOnly {
-                Button(settingsText("Open Menu")) { model.open(item) }
-                if item.manageable { Divider() }
-            }
+            if !searchOnly { Button(settingsText("Open Menu")) { model.open(item) } }
+            if !searchOnly, item.manageable { Divider() }
             if item.manageable { placementActions(item) }
         }
         .accessibilityActions {
@@ -236,6 +250,33 @@ struct ItemStrip: View {
                 }
             }
         }
+    }
+}
+
+struct SectionDropTarget: ViewModifier {
+    let model: Model
+    let id: UUID
+    @State private var height: CGFloat = 0
+    @State private var below: Bool?
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .overlay(alignment: below == true ? .bottom : .top) {
+                if below != nil { Capsule().fill(Color.accentColor).frame(height: 2).allowsHitTesting(false) }
+            }
+            .dropDestination(for: String.self) { values, session in
+                guard session.localSession != nil, let value = values.first, let source = UUID(uuidString: value),
+                      source != id, let index = model.sections.firstIndex(where: { $0.id == id }) else { return }
+                let anchor = session.location.y > height / 2 ? model.sections.dropFirst(index + 1).first?.id : id
+                model.reorderSection(source, before: anchor)
+            }
+            .onDropSessionUpdated { session in
+                switch session.phase {
+                case .entering, .active: below = session.localSession == nil ? nil : session.location.y > height / 2
+                default: below = nil
+                }
+            }
     }
 }
 

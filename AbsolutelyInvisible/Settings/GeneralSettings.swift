@@ -1,4 +1,5 @@
 import ApplicationServices
+import Defaults
 import KeyboardShortcuts
 import LaunchAtLogin
 import Luminare
@@ -33,24 +34,41 @@ private struct LoginItemSettings: View {
 struct GeneralSettings: View {
     let model: Model
     @State private var trusted = AXIsProcessTrusted()
+    @Default(.statusIcon) private var icon
     var body: some View {
         LuminareForm {
             LuminareSection(settingsText("Permissions")) {
                 AccessRow(model: model)
                 PermissionRow(
-                    title: settingsText("Accessibility"),
+                    title: settingsText("System & App Protection Override"),
                     symbol: .accessibility,
                     detail: trusted ? nil : settingsText("Optional. Open menus and close sections after use.")
                 ) {
                     if trusted {
                         GrantedLabel()
                     } else {
-                        Button(settingsText("Open Settings…"), action: openAccessibility)
-                            .buttonStyle(.luminare)
+                        Button(settingsText("Open Settings…"), action: Self.openAccessibility)
                     }
                 }
             }
+            if trusted, #available(macOS 27.3, *) {
+                LuminareSection {
+                    Button(settingsText("Manage Live Activities…"), action: Self.openAccessibility)
+                        .buttonStyle(.luminare)
+                        .help(settingsText(
+                            "Open the app’s details and turn off Live Activities to hide its indicator."
+                        ))
+                }
+            }
             LoginItemSettings()
+            LuminareSection(settingsText("Menu Bar Icon")) {
+                LuminarePicker(elements: StatusIcon.allCases, selection: $icon, columns: 3) { choice in
+                    let symbol = NSImage(systemSymbolName: choice.symbol, accessibilityDescription: nil) == nil
+                        ? "chevron.left.2" : choice.symbol
+                    Label(choice.title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .luminareContentSize(hasFixedHeight: true)
+            }
             LuminareSection(settingsText("Search")) {
                 LuminareToggle(settingsText("Global Search Shortcut"), isOn: Binding(
                     get: { model.shortcutEnabled }, set: { model.shortcutEnabled = $0 }
@@ -72,10 +90,36 @@ struct GeneralSettings: View {
         }
     }
 
-    private func openAccessibility() {
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+    static func openAccessibility() {
+        if !AXIsProcessTrusted() {
+            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        }
         let path = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         if let url = URL(string: path) { NSWorkspace.shared.open(url) }
+    }
+}
+
+struct MenuPermissionAlert: ViewModifier {
+    @Bindable var model: Model
+    @State private var presented = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.interactionNeedsAccessibility) { _, needed in
+                if needed { presented = true }
+            }
+            .alert(settingsText("System & App Protection Override"), isPresented: $presented) {
+                Button(settingsText("Open Settings…"), action: GeneralSettings.openAccessibility)
+                Button(TK.Action.cancel, role: .cancel) {}
+            } message: {
+                Text(String(localized: "Allow System & App Protection Override in System Settings to open menus."))
+            }
+            .onChange(of: presented) { _, open in
+                if !open {
+                    model.interactionError = nil
+                    model.interactionNeedsAccessibility = false
+                }
+            }
     }
 }
 
@@ -86,7 +130,7 @@ private struct PermissionRow<Action: View>: View {
     @ViewBuilder let action: () -> Action
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(spacing: 10) {
             Image(systemSymbol: symbol).frame(width: 18).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)

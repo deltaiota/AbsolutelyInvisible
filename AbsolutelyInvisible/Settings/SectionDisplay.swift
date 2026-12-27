@@ -31,14 +31,18 @@ extension SettingsView {
         }
         .luminareRoundingBehavior(top: true, bottom: !smart)
         if smart {
-            LuminarePickerMenu(
-                settingsText("Condition"),
+            LuminarePicker(
+                elements: DisplayPolicy.conditions,
                 selection: policy,
-                items: DisplayPolicy.conditions
+                columns: 2
             ) { value in
                 Text(policyTitle(value))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, minHeight: 32)
             }
             .luminareRoundingBehavior(bottom: !timed)
+            .luminareContentSize(hasFixedHeight: true)
         }
         if section.policy == .foreground || section.policy == .running {
             TriggerApps(model: model, section: section)

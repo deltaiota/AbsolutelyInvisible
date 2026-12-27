@@ -1,4 +1,6 @@
 import Foundation
+import AppKit
+import Security
 
 extension Snapshot {
     func changesToApply(off: Set<String>, resuming: Set<String>) -> [String: Bool] {
@@ -31,7 +33,7 @@ final class Visibility: @unchecked Sendable {
 
     func apply(_ changes: [String: Bool], resuming: Set<String>) async throws -> Snapshot {
         try await perform { store in
-            let state = try store.apply(changes, resuming: resuming)
+            let state = try store.apply(changes, resuming: resuming, installed: Self.isInstalledBuild)
             return Snapshot(states: state.states, owned: state.owned, released: state.released)
         }
     }
@@ -49,6 +51,19 @@ final class Visibility: @unchecked Sendable {
         }
     }
 
+    private static func isInstalledBuild(_ id: String) -> Bool {
+        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+        guard apps.count == 1, let url = apps.first?.bundleURL,
+              url.path.hasPrefix("/Applications/") else { return false }
+        var code: SecStaticCode?
+        var info: CFDictionary?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
+              SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
+              == errSecSuccess,
+              let fields = info as? [String: Any] else { return false }
+        return fields[kSecCodeInfoIdentifier as String] as? String == id &&
+            fields[kSecCodeInfoTeamIdentifier as String] != nil
+    }
     func restore() throws {
         try queue.sync { try store?.restore() }
     }

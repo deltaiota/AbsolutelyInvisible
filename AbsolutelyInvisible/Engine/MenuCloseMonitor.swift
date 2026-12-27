@@ -45,6 +45,7 @@ final class MenuCloseMonitor {
 
     private func receive(close: Bool) {
         opened = !close
+        if !close { pendingClose = false }
         if close {
             pendingClose = true
             sleeper?.cancel()

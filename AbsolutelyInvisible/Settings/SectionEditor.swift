@@ -3,7 +3,7 @@ import SwiftUI
 import TranslateKit
 
 struct SectionEditor: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.luminareDismiss) private var dismiss
     @State private var section: BarSection
     @State private var keywords: [String]
     @FocusState private var focused: Int?
@@ -16,9 +16,10 @@ struct SectionEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(settingsText("Automatic Placement"))
-                .font(.title2.weight(.semibold))
+                .font(.title3.weight(.semibold))
+                .padding(.horizontal, 4)
             ScrollViewReader { proxy in
                 ScrollView {
                     LuminareSection {
@@ -31,6 +32,10 @@ struct SectionEditor: View {
                             )
                             .focused($focused, equals: index)
                             .id(index)
+                            .luminareRoundingBehavior(
+                                top: index == keywords.startIndex,
+                                bottom: index == keywords.index(before: keywords.endIndex)
+                            )
                         }
                     }
                 }
@@ -48,6 +53,7 @@ struct SectionEditor: View {
                 }
             }
             .buttonStyle(.luminare)
+            .luminareRoundingBehavior(top: true, bottom: true)
             let changes = model.placementChanges(for: draft)
             if changes.isEmpty {
                 Text(settingsText("No current icons will move"))
@@ -83,9 +89,10 @@ struct SectionEditor: View {
                 .keyboardShortcut(.defaultAction)
             }
             .buttonStyle(.luminare)
+            .luminareRoundingBehavior(top: true, bottom: true)
         }
         .frame(width: 380)
-        .padding(22)
+        .padding(12)
         .onAppear { focused = 0 }
     }
 

@@ -196,10 +196,10 @@ final class SearchPanel: NSPanel {
     private var top: CGFloat = 0
     private var left: CGFloat = 0
     private var capacity = 8
-    static let rowHeight: CGFloat = 40
-    static let headerHeight: CGFloat = 52
-    static let inset: CGFloat = 8
-    private static let width: CGFloat = 416
+    static let rowHeight: CGFloat = 42
+    static let headerHeight: CGFloat = 56
+    static let inset: CGFloat = 7
+    private static let width: CGFloat = 480
 
     init(controller: SearchController, index: SearchIndex) {
         self.controller = controller

@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import Defaults
 import SwiftUI
 
 @MainActor
@@ -58,6 +59,7 @@ final class SectionPicker {
         guard let id, let group = model.menuGroups().first(where: { $0.section?.id == id }),
               let section = group.section else { return }
         model.toggle(section)
+        if !Defaults[.hasPickedSection] { Defaults[.hasPickedSection] = true }
     }
 
     /// MenuBarAgent may consume the mouse-up. Sample only for the duration of this press.
@@ -158,6 +160,14 @@ private final class PickerSelection {
     var hit: SectionPickerLayout.Hit?
 }
 
+struct MenuSelectionHighlight: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(Color.accentColor.opacity(0.16))
+            .transition(.opacity)
+    }
+}
+
 private struct PickerStrip: View {
     typealias Metrics = SectionPickerLayout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -187,15 +197,13 @@ private struct PickerStrip: View {
         }
         .background(alignment: .leading) {
             if let hit {
-                Capsule()
-                    .fill(.ultraThinMaterial)
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.75))
+                MenuSelectionHighlight()
                     .frame(width: Metrics.cell + geometry.extra[hit.index], height: Metrics.height)
                     .offset(x: CGFloat(hit.index - indices.lowerBound) * Metrics.cell)
             }
         }
         .padding(Metrics.inset)
-        .glassEffect(.regular, in: .capsule)
+        .glassEffect(.regular, in: .rect(cornerRadius: 13))
         .offset(x: hit?.stripX ?? geometry.restingX(in: row))
     }
 

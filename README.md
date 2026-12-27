@@ -40,13 +40,13 @@ Click the double chevron to search, drag down to choose a section, or right-clic
 
 - macOS 27 or later
 - Access to Control Center preferences to show and hide icons
-- Optional Accessibility access to open menus from search and collapse sections after using a menu
+- Optional System & App Protection Override access to open menus from search and collapse sections after using a menu
 
 ## Install
 
 1. Download a build from [GitHub Releases](https://github.com/deltaiota/AbsolutelyInvisible/releases) when available. Move `Absolutely Invisible.app` to `/Applications` and open it.
 2. In **General → Permissions**, click **Allow Access…** beside Control Center. Keep the preselected `Preferences` folder and click **Allow Access**.
-3. When **Sections** opens, drag an icon from **Always Visible** to **More** to hide it. Click the double chevron and type the app’s name to find it again.
+3. When **Sections** opens, drag an icon from **Always Visible** to **Infrequent** to hide it. Click the double chevron and type the app’s name to find it again.
 
 ## Uninstall
 

@@ -12,10 +12,10 @@ final class Model {
     var authorized: Bool { state == .ready }
     private(set) var management: Management = Defaults[.managementPaused] ? .pausing : .active
     var paused: Bool { management != .active }
-
     var needsAccess: Bool { state == .permissionRequired }
     var error: String? { state.message ?? interactionError }
     var interactionError: String?
+    var interactionNeedsAccessibility = false
     var folderMismatch = false
     @ObservationIgnored let expansion = ExpansionMonitor()
     var suspended: Set<String> { snapshot.released.subtracting(resuming) }
@@ -26,10 +26,7 @@ final class Model {
             configureShortcut()
         }
     }
-
-    private var layout = Defaults[.layout].flatMap {
-        try? JSONDecoder().decode(Layout.self, from: $0)
-    } ?? Layout()
+    private var layout = Defaults[.layout].flatMap { try? JSONDecoder().decode(Layout.self, from: $0) } ?? Layout()
     var sections: [BarSection] { layout.sections }
     var presentation = Presentation()
     @ObservationIgnored var usage = MenuUsage.load()
@@ -52,7 +49,6 @@ final class Model {
     @ObservationIgnored private(set) var applications: [String: NSRunningApplication] = [:]
     @ObservationIgnored private var inspectorCount = 0
     @ObservationIgnored private var icons: [pid_t: NSImage] = [:]
-
     func start() {
         forgetExcludedUsage()
         access.onChange = { [weak self] in self?.rebuild() }
@@ -70,7 +66,6 @@ final class Model {
         observeWorkspace()
         refreshConditions()
     }
-
     @objc func resumeSession() {
         launches.scheduleRecovery(self)
         access.invalidateDiscovery()
@@ -176,6 +171,11 @@ final class Model {
         })
     }
 
+    func reorderSection(_ id: UUID, before anchor: UUID?) {
+        guard layout.reorderSection(id, before: anchor) else { return }
+        undo = nil
+        update()
+    }
     func save(_ section: BarSection) {
         undo = nil
         if let index = sections.firstIndex(where: { $0.id == section.id }) {
@@ -192,7 +192,6 @@ final class Model {
         }
         update()
     }
-
     func remove(_ section: BarSection) {
         undo = nil
         presentation.changed(section, members: members(section))
@@ -252,6 +251,7 @@ extension Model {
 
     func refresh() {
         interactionError = nil
+        interactionNeedsAccessibility = false
         requestRead()
     }
 
@@ -362,7 +362,6 @@ extension Model {
             }
         }
     }
-
     private func applyManagement() async throws {
         if management == .pausing || management == .failed { management = .paused }
         guard !management.restores else { return }
