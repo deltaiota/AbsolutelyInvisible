@@ -23,9 +23,15 @@ struct TriggerApps: View {
                 HStack {
                     Text(name).lineLimit(1)
                     Spacer()
+                    if !model.paused, model.presentation.triggered(by: id, in: section) {
+                        Text(settingsText("Active Trigger")).font(.caption).foregroundStyle(.secondary)
+                    }
                     Button { set(id, nil) } label: { Image(systemName: "minus.circle") }
                         .buttonStyle(.luminareIcon).accessibilityLabel("\(settingsText("Remove")) \(name)")
                 }
+            }
+            if !model.paused, model.presentation.waitingToHide(section) {
+                Text(settingsText("Waiting to Hide")).font(.caption).foregroundStyle(.secondary)
             }
             Button(settingsText("Add Apps…")) {
                 query = ""

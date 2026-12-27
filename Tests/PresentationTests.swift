@@ -10,6 +10,26 @@ final class PresentationTests: XCTestCase {
         BarItem(id: id, name: id, processIdentifier: pid, manageable: true, visible: true, sectionID: group.id)
     }
 
+    func testTriggerChangesWithoutClosingSection() {
+        var rule = group
+        rule.policy = .foreground
+        rule.triggers = ["a": "A", "b": "B"]
+        var state = Presentation()
+        XCTAssertTrue(state.activate("a", sections: [rule]))
+        XCTAssertFalse(state.activate("b", sections: [rule]))
+        XCTAssertFalse(state.triggered(by: "a", in: rule))
+        XCTAssertTrue(state.triggered(by: "b", in: rule))
+        XCTAssertTrue(state.activate("other", sections: [rule]))
+        XCTAssertTrue(state.waitingToHide(rule))
+        XCTAssertFalse(state.triggered(by: "b", in: rule))
+        rule.policy = .running
+        XCTAssertTrue(state.running(["a", "b"], sections: [rule]))
+        XCTAssertTrue(state.triggered(by: "a", in: rule))
+        XCTAssertTrue(state.triggered(by: "b", in: rule))
+        state.toggle(rule, members: [])
+        XCTAssertFalse(state.triggered(by: "a", in: rule))
+    }
+
     func testRunningAndDisplayGraceAreIndependent() {
         let now = ContinuousClock.now
         let apps = BarSection(name: "Apps", policy: .running, duration: 5)

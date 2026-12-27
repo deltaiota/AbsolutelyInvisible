@@ -20,11 +20,7 @@ extension Model {
             NSWorkspace.shared.runningApplications.lazy.filter { !$0.isTerminated }
                 .compactMap(\.bundleIdentifier)
         )
-        if presentation.evaluate(
-            .running,
-            sections: sections,
-            matchingRule: { !active.isDisjoint(with: $0.triggers.keys) }
-        ) {
+        if presentation.running(active, sections: sections) {
             conditionsChanged()
         }
     }

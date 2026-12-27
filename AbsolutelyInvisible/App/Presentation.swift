@@ -9,6 +9,20 @@ struct Presentation {
     private var overrides: [UUID: Bool] = [:]
 
     private var matching: Set<UUID> = []
+    private var foregroundID: String?
+    private var runningIDs: Set<String> = []
+
+    func triggered(by id: String, in section: BarSection) -> Bool {
+        guard section.triggers[id] != nil, expanded(section), matching.contains(section.id) else { return false }
+        return section.policy == .foreground ? foregroundID == id : section.policy == .running && runningIDs
+            .contains(id)
+    }
+
+    mutating func running(_ ids: Set<String>, sections: [BarSection]) -> Bool {
+        runningIDs = ids
+        return evaluate(.running, sections: sections) { !ids.isDisjoint(with: $0.triggers.keys) }
+    }
+
     var externalConnected = false
     private var grace: [UUID: ContinuousClock.Instant] = [:]
 
@@ -17,7 +31,8 @@ struct Presentation {
     }
 
     mutating func activate(_ app: String, sections: [BarSection], now: ContinuousClock.Instant = .now) -> Bool {
-        evaluate(.foreground, sections: sections, now: now) { $0.triggers[app] != nil }
+        foregroundID = app
+        return evaluate(.foreground, sections: sections, now: now) { $0.triggers[app] != nil }
     }
 
     mutating func evaluate(
