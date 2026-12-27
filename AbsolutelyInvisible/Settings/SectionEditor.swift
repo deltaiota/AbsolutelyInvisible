@@ -5,11 +5,13 @@ import TranslateKit
 struct SectionEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var section: BarSection
-    @FocusState private var focused: Bool
+    @State private var keywords: [String]
+    @FocusState private var focused: Int?
     let model: Model
 
     init(section: BarSection, model: Model) {
         _section = State(initialValue: section)
+        _keywords = State(initialValue: section.keywords)
         self.model = model
     }
 
@@ -17,14 +19,31 @@ struct SectionEditor: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(settingsText("Automatic Placement"))
                 .font(.title2.weight(.semibold))
-            LuminareSection {
-                LuminareTextField(settingsText("App name or bundle identifier contains…"), text: Binding(
-                    get: { section.rule }, set: { section.rule = $0 ?? "" }
-                ))
-                .focused($focused)
-                .luminareRoundingBehavior(top: true, bottom: true)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LuminareSection {
+                        ForEach(keywords.indices, id: \.self) { index in
+                            LuminareTextField(
+                                settingsText("App name or bundle identifier contains…"),
+                                text: Binding(
+                                    get: { keywords[index] }, set: { keywords[index] = $0 ?? "" }
+                                )
+                            )
+                            .focused($focused, equals: index)
+                            .id(index)
+                        }
+                    }
+                }
+                .frame(height: CGFloat(min(4, keywords.count)) * 44)
+                .onChange(of: keywords.count) {
+                    proxy.scrollTo(keywords.count - 1, anchor: .bottom)
+                    focused = keywords.count - 1
+                }
             }
-            let changes = model.placementChanges(for: section)
+            Button(settingsText("Add Keyword")) { keywords.append("") }
+                .buttonStyle(.luminare)
+                .disabled(keywords.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+            let changes = model.placementChanges(for: draft)
             if changes.isEmpty {
                 Text(settingsText("No current icons will move"))
                     .foregroundStyle(.secondary)
@@ -52,7 +71,7 @@ struct SectionEditor: View {
                     .keyboardShortcut(.cancelAction)
                 Button(TK.Action.save) {
                     var updated = model.sections.first(where: { $0.id == section.id }) ?? section
-                    updated.rule = section.rule.trimmingCharacters(in: .whitespacesAndNewlines)
+                    updated.rule = draft.rule
                     model.save(updated)
                     dismiss()
                 }
@@ -62,6 +81,12 @@ struct SectionEditor: View {
         }
         .frame(width: 380)
         .padding(22)
-        .onAppear { focused = true }
+        .onAppear { focused = 0 }
+    }
+
+    private var draft: BarSection {
+        var result = section
+        result.keywords = keywords
+        return result
     }
 }

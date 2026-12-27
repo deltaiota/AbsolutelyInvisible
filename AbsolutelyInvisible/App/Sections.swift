@@ -39,6 +39,16 @@ struct BarSection: Identifiable, Codable, Equatable {
     var name: String
     var symbol: String
     var rule = ""
+    var keywords: [String] {
+        get { rule.components(separatedBy: "\n") }
+        set {
+            var seen = Set<String>()
+            rule = newValue.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+                .joined(separator: "\n")
+        }
+    }
+
     var policy: DisplayPolicy = .onDemand
     var duration = 15
     var triggers: [String: String] = [:]
@@ -217,8 +227,12 @@ struct Layout: Codable {
         if pinned.contains(id) { return nil }
         if let assigned = assignments[id] { return assigned }
         return sections.first { section in
-            let rule = section.rule.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !rule.isEmpty && (name.localizedStandardContains(rule) || id.localizedStandardContains(rule))
+            guard !section.rule.isEmpty else { return false }
+            return section.keywords.contains { keyword in
+                let term = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+                return !term
+                    .isEmpty && (name.localizedStandardContains(term) || id.localizedStandardContains(term))
+            }
         }?.id
     }
 

@@ -2,6 +2,20 @@ import Foundation
 import XCTest
 
 final class LayoutTests: XCTestCase {
+    func testAnyKeywordMatchesAndClearingRestoresNextRule() throws {
+        var layout = Layout()
+        layout.sections[0].keywords = [" Docker ", "", "orb", "docker", "A,B"]
+        layout.sections[1].rule = "Docker"
+        layout = try JSONDecoder().decode(Layout.self, from: JSONEncoder().encode(layout))
+        let first = layout.sections[0]
+        XCTAssertEqual(first.keywords, ["Docker", "orb", "A,B"])
+        XCTAssertEqual(layout.section(for: "com.orb.app", name: "Tool"), first.id)
+        XCTAssertEqual(layout.section(for: "tool", name: "Docker Desktop"), first.id)
+        XCTAssertNil(layout.section(for: "tool", name: "A"))
+        layout.sections[0].keywords = [" ", ""]
+        XCTAssertEqual(layout.section(for: "tool", name: "Docker"), layout.sections[1].id)
+    }
+
     func testLaunchInterestPreservesRecoveryAndIgnoresDormantAssignments() {
         var layout = Layout()
         func interest(managing: Bool = true) -> Layout.LaunchInterest {
