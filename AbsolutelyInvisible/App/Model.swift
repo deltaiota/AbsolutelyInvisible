@@ -368,7 +368,7 @@ extension Model {
         if management == .resuming { refreshConditions() }
         let off = presentation.hidden(items, sections: sections, revealing: revealing, suspended: suspended)
         let changes = snapshot.changesToApply(off: off, resuming: resuming)
-        if !changes.isEmpty { try await accept(engine.apply(changes)) }
+        if !changes.isEmpty { try await accept(engine.apply(changes, resuming: resuming)) }
         if management == .resuming, !needsRead {
             management = .active
             Defaults[.managementPaused] = false

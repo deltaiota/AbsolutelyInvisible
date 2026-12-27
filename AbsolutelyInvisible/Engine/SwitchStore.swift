@@ -114,7 +114,7 @@ final class SwitchStore: @unchecked Sendable {
     }
 
     @discardableResult
-    func apply(_ changes: [String: Bool]) throws -> State {
+    func apply(_ changes: [String: Bool], resuming: Set<String> = []) throws -> State {
         guard !changes.keys.contains(where: Self.isApple) else { throw StoreError.forbiddenIdentifier }
 
         let originalData = try readValue()
@@ -122,12 +122,15 @@ final class SwitchStore: @unchecked Sendable {
         let storedJournal = try loadJournal()
         var journal = storedJournal
         try reconcile(&journal, against: parsed.values)
-        journal.released.removeAll { changes.keys.contains($0) }
+        // Reconciliation can discover external edits after the caller planned this batch.
+        journal.released.removeAll { resuming.contains($0) && changes[$0] != nil && parsed.values[$0] != nil }
+        let protected = Set(journal.released)
 
         var overrides = Dictionary(uniqueKeysWithValues: journal.overrides.map { ($0.bundleID, $0) })
         var pending: [Pending] = []
         for (bundleID, desired) in changes.sorted(by: { $0.key < $1.key }) {
-            guard let before = parsed.values[bundleID], before != desired else { continue }
+            guard !protected.contains(bundleID), let before = parsed.values[bundleID],
+                  before != desired else { continue }
             let original = overrides[bundleID]?.original ?? before
             pending.append(Pending(bundleID: bundleID, original: original, before: before, after: desired))
             if desired == original {
@@ -305,11 +308,8 @@ extension SwitchStore {
     }
 
     private func state(parsed: Parsed, journal: Journal) -> State {
-        State(
-            states: parsed.values.filter { !Self.isApple($0.key) },
-            owned: journal.owned,
-            released: Set(journal.released)
-        )
+        let states = parsed.values.filter { !Self.isApple($0.key) }
+        return State(states: states, owned: journal.owned, released: Set(journal.released))
     }
 
     private func validate(_ journal: Journal) throws {

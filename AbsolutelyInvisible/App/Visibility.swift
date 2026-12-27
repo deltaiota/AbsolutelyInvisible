@@ -29,9 +29,9 @@ final class Visibility: @unchecked Sendable {
         }
     }
 
-    func apply(_ changes: [String: Bool]) async throws -> Snapshot {
+    func apply(_ changes: [String: Bool], resuming: Set<String>) async throws -> Snapshot {
         try await perform { store in
-            let state = try store.apply(changes)
+            let state = try store.apply(changes, resuming: resuming)
             return Snapshot(states: state.states, owned: state.owned, released: state.released)
         }
     }

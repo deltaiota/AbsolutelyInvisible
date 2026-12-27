@@ -168,6 +168,19 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(state.owned, ["example.present"])
     }
 
+    func testStaleBatchProtectsExternalEditAndAppliesOtherChanges() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true, "example.two": true])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        try store.apply(["example.one": false])
+        preferences.set(["example.one": true, "example.two": true])
+        let state = try store.apply(["example.one": false, "example.two": false])
+        XCTAssertEqual(state.states, ["example.one": true, "example.two": false])
+        XCTAssertEqual(state.owned, ["example.two"])
+        XCTAssertEqual(try store.snapshot(recover: true).released, ["example.one"])
+    }
+
     func testExplicitActionReclaimsAnExternallyReleasedIdentifier() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -176,7 +189,7 @@ final class StoreTests: XCTestCase {
         _ = try store.apply(["example.one": false])
         preferences.set(["example.one": true])
 
-        let state = try store.apply(["example.one": false])
+        let state = try store.apply(["example.one": false], resuming: ["example.one"])
 
         XCTAssertTrue(state.released.isEmpty)
         XCTAssertEqual(state.owned, ["example.one"])
