@@ -5,6 +5,25 @@ final class ApplicationMonitor {
     private var interest: Layout.LaunchInterest = .none
     private var watcher: NSKeyValueObservation?
     private var refresh: Task<Void, Never>?
+    private var recovery: Task<Void, Never>?
+
+    func scheduleRecovery(_ model: Model) {
+        cancelRefresh()
+        recovery?.cancel()
+        recovery = Task { [weak model] in
+            // MenuBarAgent and Control Center can restart together before preferences settle.
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            model?.requestRead()
+            model?.refreshConditions()
+        }
+    }
+
+    func stop() {
+        recovery?.cancel()
+        cancelRefresh()
+        watcher = nil
+        interest = .none
+    }
 
     func update(_ interest: Layout.LaunchInterest, model: Model) {
         guard self.interest != interest else { return }
@@ -48,6 +67,12 @@ extension Model {
             self,
             selector: #selector(resumeSession),
             name: NSWorkspace.didWakeNotification,
+            object: nil
+        )
+        center.addObserver(
+            self,
+            selector: #selector(resumeSession),
+            name: NSWorkspace.sessionDidBecomeActiveNotification,
             object: nil
         )
         center.addObserver(

@@ -72,15 +72,15 @@ final class Model {
     }
 
     @objc func resumeSession() {
-        launches.cancelRefresh()
+        launches.scheduleRecovery(self)
+        access.invalidateDiscovery()
         interaction?.cancel()
         revealing = nil
         presence.stop()
         expansion.stop()
         presentation.endExpansions()
         presentation.expire(at: .now)
-        requestRead()
-        refreshConditions()
+        scheduleExpiry()
     }
 
     func stop() throws {
@@ -91,7 +91,7 @@ final class Model {
             try engine.restore()
             expansion.stop()
             presence.stop()
-            launches.update(.none, model: self)
+            launches.stop()
             expiry?.cancel()
         } catch {
             stopping = false

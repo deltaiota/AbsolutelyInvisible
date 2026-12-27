@@ -62,6 +62,12 @@ final class MenuAccess {
         }
     }
 
+    func invalidateDiscovery() {
+        stopDiscovery()
+        // Retry negative probes after the system rebuilds menu extras without restarting their owners.
+        scanned = scanned.filter { cachedIDs.contains($0.key) }
+    }
+
     func stopDiscovery() {
         discoveryTask?.cancel()
         discoveryTask = nil
