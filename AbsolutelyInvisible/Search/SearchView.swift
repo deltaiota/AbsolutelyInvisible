@@ -99,6 +99,15 @@ struct SearchView: View {
         .foregroundStyle(.secondary)
     }
 
+    private func modifierHint(_ item: BarItem) -> String? {
+        guard item.manageable, session.model.authorized, !session.model.paused else { return nil }
+        if session.modifiers == .option { return String(localized: "Show Temporarily") + " ⌥" }
+        guard session.modifiers == .command, !session.model.isSearchOnly(item) else { return nil }
+        return (session.model.isPinned(item) ? String(localized: "Unpin") : String(
+            localized: "Pin Visible"
+        )) + " ⌘"
+    }
+
     private func row(_ entry: SearchIndex.Entry) -> some View {
         let item = entry.item
         let selected = session.selectedID == item.id
