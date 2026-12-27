@@ -320,7 +320,7 @@ private extension SettingsView {
             .buttonStyle(.luminareIcon)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(section.name)
+            .accessibilityLabel(String(format: settingsText("Options for %@"), section.name))
         }
     }
 }

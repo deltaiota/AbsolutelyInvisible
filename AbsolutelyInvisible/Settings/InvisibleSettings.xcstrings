@@ -3,9 +3,11 @@
   "strings": {
     "Open an app with a menu bar icon to get started.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"打开一个带有菜单栏图标的应用，即可开始整理。"}}}},
     "Drag an icon to “%@” to hide it. Click the menu bar arrows to find it again.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"将图标拖到「%@」即可隐藏。点击菜单栏的双箭头，可搜索找回。"}}}},
+    "Options for %@": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"「%@」分区选项"}}}},
+    "Remove %@ as a trigger": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"移除触发应用「%@」"}}}},
     "Active Trigger": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"正在触发"}}}},
     "Add Keyword": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加关键词"}}}},
-    "No current icons will move": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"当前没有图标会移动"}}}},
+    "No current icons will move": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"现有图标的归属不会改变"}}}},
     "Pinned": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"已手动固定"}}}},
     "Management Paused": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"管理已暂停"}}}},
     "Waiting to Hide": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"等待自动收起"}}}},

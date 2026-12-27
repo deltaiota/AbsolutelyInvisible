@@ -28,7 +28,8 @@ struct TriggerApps: View {
                         Text(settingsText("Active Trigger")).font(.caption).foregroundStyle(.secondary)
                     }
                     Button { set(id, nil) } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.luminareIcon).accessibilityLabel("\(settingsText("Remove")) \(name)")
+                        .buttonStyle(.luminareIcon)
+                        .accessibilityLabel(String(format: settingsText("Remove %@ as a trigger"), name))
                 }
             }
             if !model.paused, model.presentation.waitingToHide(section) {
