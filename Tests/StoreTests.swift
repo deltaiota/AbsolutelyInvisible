@@ -2,6 +2,28 @@ import Foundation
 import XCTest
 
 final class StoreTests: XCTestCase {
+    func testAccessLossBlocksRestoreUntilPermissionReturns() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["example.one": true, "example.two": true])
+        var allowed = true
+        let store = try SwitchStore(directory: directory, read: {
+            guard allowed else { throw SwitchStore.StoreError.missingAccess }
+            return preferences.read()
+        }, replace: { try preferences.replace($0, with: $1) })
+        try store.apply(["example.one": false, "example.two": false])
+        allowed = false
+        XCTAssertThrowsError(try store.restore()) {
+            XCTAssertEqual($0 as? SwitchStore.StoreError, .missingAccess)
+        }
+        preferences.set(["example.one": true, "example.two": false])
+        allowed = true
+        let restored = try store.snapshot(recover: true)
+        XCTAssertEqual(restored.states, ["example.one": true, "example.two": true])
+        XCTAssertEqual(restored.released, ["example.one"])
+        XCTAssertTrue(restored.owned.isEmpty)
+    }
+
     func testPreferenceAccessAndFormatErrorsAreDistinct() throws {
         XCTAssertThrowsError(try ControlCenterPreferences.decodeValue(nil)) {
             XCTAssertEqual($0 as? SwitchStore.StoreError, .missingAccess)

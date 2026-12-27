@@ -50,7 +50,9 @@ extension Model {
         interaction = Task {
             await reveal(item.id)
             guard !Task.isCancelled else { return }
-            if !items.contains(where: { $0.id == item.id && $0.visible }) {
+            if needsAccess, item.manageable {
+                feedback(.failed(String(localized: "Control Center access is required.")))
+            } else if !items.contains(where: { $0.id == item.id && $0.visible }) {
                 feedback(.failed(error ?? String(localized: "The menu bar item did not become ready.")))
             } else if let target = access.target(for: item) {
                 await interact(item, target: target, action: action, context: context, feedback: feedback)

@@ -354,6 +354,7 @@ extension Model {
                 } catch {
                     if management == .pausing || management == .resuming { management = .failed }
                     state = EngineState(error)
+                    if needsAccess { presentation.endExpansions() }
                     expansion.stop()
                     presence.stop()
                     if inspectorCount > 0 { catalog(); rebuild() }
@@ -363,7 +364,7 @@ extension Model {
     }
 
     private func applyManagement() async throws {
-        if management == .pausing { management = .paused }
+        if management == .pausing || management == .failed { management = .paused }
         guard !management.restores else { return }
         if management == .resuming { refreshConditions() }
         let off = presentation.hidden(items, sections: sections, revealing: revealing, suspended: suspended)
