@@ -90,6 +90,11 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
         _ = add(String(localized: "Search Menu Bar…"), #selector(showSearch))
         if model.authorized, !model.paused { addSections(to: menu) }
         menu.addItem(.separator())
+        if model.authorized || model.paused {
+            let title = model
+                .paused ? String(localized: "Resume Management") : String(localized: "Pause Management")
+            _ = add(title, #selector(toggleManagement))
+        }
         let combination = KeyboardShortcuts.getShortcut(for: .menuSearch)?.description ?? ""
         let caption = settingsText("Global Search Shortcut") + (combination.isEmpty ? "" : " (\(combination))")
         let hotKey = add(caption, #selector(toggleShortcut))
