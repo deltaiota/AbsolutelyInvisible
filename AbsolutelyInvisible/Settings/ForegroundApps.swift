@@ -8,6 +8,7 @@ struct TriggerApps: View {
     let section: BarSection
     @State private var showing = false
     @State private var query = ""
+    @FocusState private var searching: Bool
     @State private var apps: [App] = []
 
     private struct App: Identifiable {
@@ -55,15 +56,15 @@ struct TriggerApps: View {
             LuminareTextField(settingsText("Search apps"), text: Binding(
                 get: { query }, set: { query = $0 ?? "" }
             ))
+            .focused($searching)
+            .onAppear { searching = true }
+            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let matches = term.isEmpty ? apps : apps.filter {
+                $0.name.localizedStandardContains(term) || $0.id.localizedStandardContains(term)
+            }
             List {
                 Group {
-                    ForEach(
-                        apps
-                            .filter {
-                                query.isEmpty || $0.name.localizedStandardContains(query) || $0.id
-                                    .localizedStandardContains(query)
-                            }
-                    ) { app in
+                    ForEach(matches) { app in
                         Toggle(isOn: Binding(
                             get: { section.triggers[app.id] != nil },
                             set: { set(app.id, $0 ? app.name : nil) }
@@ -83,6 +84,9 @@ struct TriggerApps: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .overlay {
+                if matches.isEmpty { Text(settingsText("No matching apps")).foregroundStyle(.secondary) }
+            }
             Button(settingsText("Browse…")) {
                 showing = false
                 let panel = NSOpenPanel()

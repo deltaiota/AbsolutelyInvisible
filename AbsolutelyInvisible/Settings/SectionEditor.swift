@@ -35,14 +35,19 @@ struct SectionEditor: View {
                     }
                 }
                 .frame(height: CGFloat(min(4, keywords.count)) * 44)
-                .onChange(of: keywords.count) {
-                    proxy.scrollTo(keywords.count - 1, anchor: .bottom)
+                .onChange(of: focused) { _, index in
+                    if let index { proxy.scrollTo(index) }
+                }
+            }
+            Button(settingsText("Add Keyword")) {
+                if let empty = keywords.firstIndex(where: { $0.allSatisfy(\.isWhitespace) }) {
+                    focused = empty
+                } else {
+                    keywords.append("")
                     focused = keywords.count - 1
                 }
             }
-            Button(settingsText("Add Keyword")) { keywords.append("") }
-                .buttonStyle(.luminare)
-                .disabled(keywords.contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+            .buttonStyle(.luminare)
             let changes = model.placementChanges(for: draft)
             if changes.isEmpty {
                 Text(settingsText("No current icons will move"))
