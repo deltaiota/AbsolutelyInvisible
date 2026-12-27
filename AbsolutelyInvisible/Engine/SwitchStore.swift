@@ -339,19 +339,15 @@ extension SwitchStore {
     }
 
     private func loadJournal() throws -> Journal {
-        guard FileManager.default.fileExists(atPath: journalURL.path) else { return .empty }
         do {
             return try PropertyListDecoder().decode(Journal.self, from: Data(contentsOf: journalURL))
-        } catch {
+        } catch CocoaError.fileReadNoSuchFile { return .empty } catch is DecodingError {
             throw StoreError.corruptJournal
         }
     }
 
     private func persist(_ journal: Journal) throws {
-        if journal.isEmpty {
-            try removeJournal()
-            return
-        }
+        if journal.isEmpty { return try removeJournal() }
         let data = try PropertyListEncoder().encode(journal)
         let temporary = journalURL.deletingLastPathComponent()
             .appendingPathComponent(".SwitchOverrides.\(UUID().uuidString).tmp")
@@ -370,8 +366,10 @@ extension SwitchStore {
     }
 
     private func removeJournal() throws {
-        guard FileManager.default.fileExists(atPath: journalURL.path) else { return }
-        try FileManager.default.removeItem(at: journalURL)
+        guard unlink(journalURL.path) == 0 else {
+            if errno == ENOENT { return }
+            throw POSIXError(.init(rawValue: errno) ?? .EIO)
+        }
         try synchronizeDirectory()
     }
 

@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Free up disk space, then refresh to retry menu bar changes.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"请先释放磁盘空间，再刷新以重试菜单栏更改。"}}}},
     "Restoring Icons…": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"正在还原图标…"}}}},
     "Resuming Management…": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"正在恢复管理…"}}}},
     "Retry Restoring Icons": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"重试还原图标"}}}},

@@ -16,9 +16,13 @@ enum Management {
 }
 
 enum EngineState: Equatable {
-    case preparing, ready, permissionRequired, incompatibleSystem, recoveryRequired, busy, unavailable
+    case preparing, ready, permissionRequired, incompatibleSystem, recoveryRequired, busy, unavailable, diskFull
 
     init(_ failure: Error) {
+        if (failure as? CocoaError)?.code == .fileWriteOutOfSpace || (failure as? POSIXError)?.code == .ENOSPC {
+            self = .diskFull
+            return
+        }
         switch failure as? SwitchStore.StoreError {
         case .missingAccess: self = .permissionRequired
         case .unsupportedFormat: self = .incompatibleSystem
@@ -31,6 +35,7 @@ enum EngineState: Equatable {
     var message: String? {
         switch self {
         case .preparing, .ready: nil
+        case .diskFull: String(localized: "Free up disk space, then refresh to retry menu bar changes.")
         case .permissionRequired: String(localized: "Control Center access is required.")
         case .incompatibleSystem: String(
                 localized: "This Control Center format is not supported. No changes were made."

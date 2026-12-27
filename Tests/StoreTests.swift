@@ -1,6 +1,42 @@
 import Foundation
 import XCTest
 
+extension StoreTests {
+    func testDamagedJournalBlocksWritesAndPreservesEvidence() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["tool": true])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        let url = directory.appendingPathComponent("SwitchOverrides.plist")
+        let damaged = Data("bplist00".utf8)
+        try damaged.write(to: url)
+        XCTAssertThrowsError(try store.apply(["tool": false])) {
+            XCTAssertEqual($0 as? SwitchStore.StoreError, .corruptJournal)
+        }
+        XCTAssertEqual(try Data(contentsOf: url), damaged)
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try store.apply(["tool": false])) { XCTAssertNil($0 as? SwitchStore.StoreError) }
+        XCTAssertEqual(preferences.read(), MemoryPreferences(["tool": true]).read())
+    }
+
+    func testLegacyJournalWithoutReleasedRestoresOriginal() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = MemoryPreferences(["tool": false])
+        let store = try makeStore(directory: directory, preferences: preferences)
+        let entry: [String: Any] = ["bundleID": "tool", "original": true, "applied": false]
+        let data = try PropertyListSerialization.data(
+            fromPropertyList: ["overrides": [entry], "pending": []], format: .binary, options: 0
+        )
+        try data.write(to: directory.appendingPathComponent("SwitchOverrides.plist"))
+        let state = try store.snapshot(recover: true)
+        XCTAssertEqual(state.states["tool"], true)
+        XCTAssertTrue(state.owned.isEmpty)
+    }
+
+}
+
 final class StoreTests: XCTestCase {
     func testAccessLossBlocksRestoreUntilPermissionReturns() throws {
         let directory = temporaryDirectory()
