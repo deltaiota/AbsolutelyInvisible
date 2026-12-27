@@ -25,6 +25,15 @@ struct MenuUsage: Codable {
         }
     }
 
+    func recentMenus(now: Date = .now) -> [String] {
+        var ids: [String] = []
+        for weight in weights.sorted(by: { $0.lastUse > $1.lastUse }) where weight.value(at: now) > 0 {
+            if !ids.contains(weight.menu) { ids.append(weight.menu) }
+            if ids.count == 5 { break }
+        }
+        return ids
+    }
+
     mutating func record(_ menu: String, context: String?, now: Date = .now) {
         weights.removeAll { now.timeIntervalSince($0.lastUse) >= Self.lifetime }
         var count = 1.0

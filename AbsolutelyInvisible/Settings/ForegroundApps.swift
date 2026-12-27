@@ -52,7 +52,9 @@ struct TriggerApps: View {
 
     private var chooser: some View {
         VStack {
-            TextField(settingsText("Search apps"), text: $query).textFieldStyle(.roundedBorder)
+            LuminareTextField(settingsText("Search apps"), text: Binding(
+                get: { query }, set: { query = $0 ?? "" }
+            ))
             List {
                 Group {
                     ForEach(
@@ -113,7 +115,13 @@ struct TriggerApps: View {
             guard let id = app.bundleIdentifier, let name = app.localizedName else { continue }
             entries[id] = App(id: id, name: name, url: app.bundleURL)
         }
+        if section.policy == .running {
+            for item in model.items where entries[item.id] == nil {
+                entries[item.id] = App(id: item.id, name: item.name, url: model.applications[item.id]?.bundleURL)
+            }
+        }
         let running = Set(entries.keys)
+        let recent = model.usage.recentMenus()
         let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities"]
             .map { URL(filePath: $0) } + [URL.homeDirectory.appending(path: "Applications")]
         for folder in folders {
@@ -125,6 +133,9 @@ struct TriggerApps: View {
         }
         return entries.values.sorted {
             if running.contains($0.id) != running.contains($1.id) { return running.contains($0.id) }
+            let lhs = recent.firstIndex(of: $0.id) ?? Int.max
+            let rhs = recent.firstIndex(of: $1.id) ?? Int.max
+            if lhs != rhs { return lhs < rhs }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }

@@ -1,6 +1,18 @@
 import XCTest
 
 final class SearchTests: XCTestCase {
+    func testRecentTriggersIgnoreExpiredAndForgottenMenus() {
+        var usage = MenuUsage()
+        let now = Date.now
+        usage.record("old", context: nil, now: now.addingTimeInterval(-6_000_000))
+        usage.record("tool", context: "editor", now: now.addingTimeInterval(-3))
+        usage.record("other", context: nil, now: now.addingTimeInterval(-2))
+        usage.record("tool", context: "browser", now: now)
+        XCTAssertEqual(usage.recentMenus(now: now), ["tool", "other"])
+        _ = usage.forget(["tool"])
+        XCTAssertEqual(usage.recentMenus(now: now), ["other"])
+    }
+
     func testBackgroundRefreshDoesNotRetargetReturn() {
         let index = SearchIndex()
         let first = item("first", "Alpha")
