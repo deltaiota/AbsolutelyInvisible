@@ -22,27 +22,37 @@
 
 ### <div><!--Empty Lines--><br /><br /></div>
 
-Absolutely Invisible groups macOS menu bar apps into sections. Keep everyday tools visible, bring others back when you need them, or find a hidden app by name.
+Absolutely Invisible is a native macOS menu bar app that groups app icons into sections. Keep everyday tools visible and bring the rest back when you need them. It leaves system controls alone.
+
+Click the double chevron to search, drag down to choose a section, or right-click to open settings. Release outside the picker to cancel.
 
 ## What It Can Do
 
-- **Click** the double chevron to search. Press Return to open a menu or Option-Return to reveal its icon.
-- **Drag down** and release over a section to toggle it. Release outside to cancel.
-- **Right-click** for sections, settings and quit.
-
-In **Settings → Sections**, drag icons between sections. Choose **Smart** to show a section while a selected app is running or in front, or when an external display is connected. Set a delay to keep icons visible during brief app switches. **Search Only** keeps icons out of the section picker and search suggestions.
+- **Organize icons.** In **Settings → Sections**, drag icons between sections. Dragging within a section changes the order in the inspector, not in the menu bar.
+- **Show a section on demand.** Drag down from the double chevron and release over a section to expand or collapse it.
+- **Show icons automatically.** Choose **Smart** to show icons briefly when they appear, while an app is running or in front, or when an external display is connected. Set a delay to keep icons visible during brief app switches.
+- **Group related apps.** Choose **Edit Automatic Placement…** and enter one keyword per row. The first section with a keyword matching the app name or bundle ID wins. Preview moves before saving. Manual placement takes priority until you right-click the icon and choose **Use Automatic Placement**.
+- **Find a hidden app.** Search by app or section and use the arrow keys to select a result. Press Return to open its menu, <kbd>⌥</kbd>+Return to show its icon temporarily, or <kbd>⌘</kbd>+Return to pin or unpin it. Esc clears the query, then closes search. Set a global shortcut in **General**.
+- **Keep icons out of suggestions.** A **Search Only** section stays out of the picker. Type a query to find its apps. You can’t pin them from search.
+- **Pause without losing your sections.** Right-click the double chevron and choose **Pause Management** to restore managed icons. Choose **Resume Management** to apply your rules again. Changes you make in System Settings take priority until you explicitly reassign the icon.
 
 ## Requirements
 
-macOS 27 or later. Absolutely Invisible manages supported app icons, not system controls.
+- macOS 27 or later
+- Access to Control Center preferences to show and hide icons
+- Optional Accessibility access to open menus from search and collapse sections after using a menu
 
 ## Install
 
-Download a build from [Releases](https://github.com/deltaiota/AbsolutelyInvisible/releases) when available, move Absolutely Invisible to Applications and open it.
+1. Download a build from [GitHub Releases](https://github.com/deltaiota/AbsolutelyInvisible/releases) when available. Move `Absolutely Invisible.app` to `/Applications` and open it.
+2. In **General → Permissions**, click **Allow Access…** beside Control Center. Keep the preselected `Preferences` folder and click **Allow Access**.
+3. When **Sections** opens, drag an icon from **Always Visible** to **More** to hide it. Click the double chevron and type the app’s name to find it again.
 
-In **General → Permissions**, click **Allow Access…** next to Control Center. Keep the preselected Control Center `Preferences` folder and click **Allow Access**. Sections opens once access is verified.
+## Uninstall
 
-Accessibility is optional. It lets you open menus from search and automatically collapse a section after using a menu.
+Choose **Pause Management**, check that your icons are back, then choose **Quit Absolutely Invisible** and move the app to the Trash.
+
+If restoration fails, choose **Cancel** instead of **Quit Anyway**. Check Control Center access and free disk space, then retry. After a crash, reopen the app to recover pending changes before uninstalling. Keep its Application Support files until recovery finishes.
 
 ## Build from Source
 
