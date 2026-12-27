@@ -21,7 +21,7 @@ struct SettingsView: View {
     @Environment(\.luminareAnimation) private var animation
     @Default(.showSettingsInspector) private var prefersInspector
     private var canInspect: Bool { model.state != .preparing && !model.needsAccess }
-    private var showsInspector: Bool { canInspect && prefersInspector }
+    private var showsInspector: Bool { tab == .sections && canInspect && prefersInspector }
     @State private var tab: SettingsTab
 
     init(model: Model) {
@@ -73,8 +73,6 @@ struct SettingsView: View {
                             newSectionButton
                             if canInspect { inspectorButton }
                         }
-                    } else if canInspect {
-                        inspectorButton.buttonStyle(.luminareToolbar)
                     }
                 }
                 .padding(.trailing, 8)
@@ -126,6 +124,9 @@ struct SettingsView: View {
                 tab = .sections
             }
         }
+        .onChange(of: showsInspector) { _, visible in
+            if !visible { drag.reset() }
+        }
         .onDisappear { drag.reset() }
         .onChange(of: focusedName) { oldValue, newValue in
             if let oldValue, oldValue != newValue { finishRenaming(oldValue) }
@@ -174,7 +175,6 @@ struct SettingsView: View {
 
     private var inspectorButton: some View {
         headerButton(.sidebarRight, showsInspector ? settingsText("Hide Icons") : settingsText("Show Icons")) {
-            drag.reset()
             prefersInspector.toggle()
         }
     }
