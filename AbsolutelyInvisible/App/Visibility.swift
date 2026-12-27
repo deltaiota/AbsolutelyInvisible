@@ -1,5 +1,15 @@
 import Foundation
 
+extension Snapshot {
+    func changesToApply(off: Set<String>, resuming: Set<String>) -> [String: Bool] {
+        var changes: [String: Bool] = [:]
+        for id in owned.subtracting(off) where states[id] == false { changes[id] = true }
+        for id in resuming where states[id] == true { changes[id] = true }
+        for id in off where states[id] == true { changes[id] = false }
+        return changes
+    }
+}
+
 struct Snapshot: Sendable {
     var states: [String: Bool]
     var owned: Set<String>

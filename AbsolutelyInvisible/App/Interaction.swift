@@ -17,7 +17,7 @@ extension Model {
         feedback: @escaping (String?) -> Void = { _ in }
     ) {
         guard !isSearchOnly(item) || (fromSearch && action != .pin) else { return }
-        guard action == .open || (item.manageable && authorized) else {
+        guard action == .open || (item.manageable && authorized && !paused) else {
             feedback(error ?? String(localized: "This item cannot be managed."))
             return
         }

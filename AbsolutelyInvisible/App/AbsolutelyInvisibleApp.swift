@@ -4,6 +4,10 @@ import Observation
 import SFSafeSymbols
 import TranslateKit
 
+extension KeyboardShortcuts.Name {
+    static let menuSearch = Self("menuSearch", initial: .init(.space, modifiers: .option))
+}
+
 @main
 @MainActor
 final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
@@ -29,10 +33,22 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseDown, .rightMouseUp])
         status = item
+        observeManagement()
         model.start()
         observeInitialAccess()
         model.configureShortcut()
         KeyboardShortcuts.onKeyDown(for: .menuSearch) { [weak self] in self?.showSearch() }
+    }
+
+    private func observeManagement() {
+        let mode = withObservationTracking { model.management } onChange: { [weak self] in
+            Task { @MainActor in self?.observeManagement() }
+        }
+        status?.button?.alphaValue = mode == .paused ? 0.6 : 1
+        let title = mode == .active ?
+            String(localized: "Click to search. Drag down for sections. Right-click for options.") : mode.title
+        status?.button?.toolTip = title
+        status?.button?.setAccessibilityHelp(title)
     }
 
     private func observeInitialAccess() {
@@ -91,9 +107,8 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
         if model.authorized, !model.paused { addSections(to: menu) }
         menu.addItem(.separator())
         if model.authorized || model.paused {
-            let title = model
-                .paused ? String(localized: "Resume Management") : String(localized: "Pause Management")
-            _ = add(title, #selector(toggleManagement))
+            let action = add(model.management.title, #selector(toggleManagement))
+            if model.management.busy { action.action = nil }
         }
         let combination = KeyboardShortcuts.getShortcut(for: .menuSearch)?.description ?? ""
         let caption = settingsText("Global Search Shortcut") + (combination.isEmpty ? "" : " (\(combination))")

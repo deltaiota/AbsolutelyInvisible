@@ -136,6 +136,8 @@ final class SearchSession {
         selectedID = results[target].id
     }
 
+    var modifiers: NSEvent.ModifierFlags = []
+
     func submit(_ action: Model.MenuAction = .open) {
         guard let selected = results.first(where: { $0.id == selectedID }) else { return }
         open(selected.item, action: action)
@@ -144,6 +146,7 @@ final class SearchSession {
     func open(_ item: BarItem, action: Model.MenuAction = .open) {
         guard let panel, panel.isVisible,
               let current = model.items.first(where: { $0.id == item.id }),
+              action == .open || (!model.paused && model.authorized && current.manageable),
               !model.isSearchOnly(current) || (action != .pin && !query.isEmpty) else { return }
         panel.orderOut(nil)
         panel.controller?.activate(current, action: action, session: self, frame: panel.frame)
@@ -238,6 +241,9 @@ final class SearchPanel: NSPanel {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .flagsChanged {
+            session?.modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        }
         // The field editor owns candidate navigation and composition until the IME commits.
         if let session, event.type == .keyDown,
            (firstResponder as? NSTextView)?.hasMarkedText() != true {

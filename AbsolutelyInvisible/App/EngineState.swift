@@ -1,5 +1,20 @@
 import Foundation
 
+enum Management {
+    case active, pausing, paused, resuming, failed
+    var restores: Bool { self != .active && self != .resuming }
+    var busy: Bool { self == .pausing || self == .resuming }
+    var title: String {
+        switch self {
+        case .active: String(localized: "Pause Management")
+        case .paused: String(localized: "Resume Management")
+        case .pausing: String(localized: "Restoring Icons…")
+        case .resuming: String(localized: "Resuming Management…")
+        case .failed: String(localized: "Retry Restoring Icons")
+        }
+    }
+}
+
 enum EngineState: Equatable {
     case preparing, ready, permissionRequired, incompatibleSystem, recoveryRequired, busy, unavailable
 

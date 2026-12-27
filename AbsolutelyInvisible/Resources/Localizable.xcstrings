@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Restoring Icons…": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"正在还原图标…"}}}},
+    "Resuming Management…": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"正在恢复管理…"}}}},
+    "Retry Restoring Icons": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"重试还原图标"}}}},
     "Pause Management": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"暂停管理"}}}},
     "Resume Management": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"恢复管理"}}}},
     "Absolutely Invisible": {

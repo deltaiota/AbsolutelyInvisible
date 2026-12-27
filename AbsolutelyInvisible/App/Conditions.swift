@@ -15,7 +15,7 @@ extension Model {
     }
 
     func runningChanged() {
-        guard !paused, sections.contains(where: { $0.policy == .running }) else { return }
+        guard !management.restores, sections.contains(where: { $0.policy == .running }) else { return }
         let active = Set(
             NSWorkspace.shared.runningApplications.lazy.filter { !$0.isTerminated }
                 .compactMap(\.bundleIdentifier)
@@ -30,7 +30,8 @@ extension Model {
     }
 
     func displaysChanged() {
-        guard !paused, sections.contains(where: { $0.policy == .externalDisplay || $0.orDisplay }) else { return }
+        guard !management.restores,
+              sections.contains(where: { $0.policy == .externalDisplay || $0.orDisplay }) else { return }
         let connected = NSScreen.screens.contains { screen in
             guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
             else { return false }
@@ -47,7 +48,7 @@ extension Model {
     }
 
     @objc func foregroundChanged() {
-        guard !paused, sections.contains(where: { $0.policy == .foreground }),
+        guard !management.restores, sections.contains(where: { $0.policy == .foreground }),
               let identifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
               presentation.activate(identifier, sections: sections) else { return }
         conditionsChanged()

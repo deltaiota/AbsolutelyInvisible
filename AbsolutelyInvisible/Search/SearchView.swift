@@ -85,7 +85,9 @@ struct SearchView: View {
                 Image(systemSymbol: .eyeSlash)
                     .accessibilityLabel(String(localized: "Hidden", table: "Search"))
             }
-            if let section = entry.section {
+            if selected, let hint = modifierHint(entry.item) {
+                Text(hint).lineLimit(1).fixedSize()
+            } else if let section = entry.section {
                 Text(section).lineLimit(1).truncationMode(.tail).frame(maxWidth: 126, alignment: .trailing)
             }
             Image(systemSymbol: .return)
@@ -120,7 +122,7 @@ struct SearchView: View {
         .focusable(false)
         .help(item.name + " · " + item.id)
         .contextMenu {
-            if item.manageable {
+            if item.manageable, session.model.authorized, !session.model.paused {
                 Button(String(localized: "Show Temporarily")) { session.open(item, action: .reveal) }
                     .keyboardShortcut(.return, modifiers: .option)
                 if !session.model.isSearchOnly(item) {

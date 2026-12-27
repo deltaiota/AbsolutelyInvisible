@@ -4,30 +4,14 @@ import Defaults
 import KeyboardShortcuts
 import Observation
 
-extension KeyboardShortcuts.Name {
-    static let menuSearch = Self("menuSearch", initial: .init(.space, modifiers: .option))
-}
-
 @MainActor
 @Observable
 final class Model {
     private(set) var items: [BarItem] = []
     private(set) var state: EngineState = .preparing
     var authorized: Bool { state == .ready }
-    private(set) var paused = Defaults[.managementPaused]
-
-    func toggleManagement() {
-        paused.toggle()
-        Defaults[.managementPaused] = paused
-        interaction?.cancel()
-        revealing = nil
-        expansion.stop()
-        presence.stop()
-        presentation = Presentation()
-        scheduleExpiry()
-        requestRead()
-        if !paused { refreshConditions() }
-    }
+    private(set) var management: Management = Defaults[.managementPaused] ? .pausing : .active
+    var paused: Bool { management != .active }
 
     var needsAccess: Bool { state == .permissionRequired }
     var error: String? { state.message ?? interactionError }
@@ -361,17 +345,15 @@ extension Model {
                 do {
                     if needsRead {
                         needsRead = false
-                        try await accept(engine.read(recover: !recovered || paused))
+                        try await accept(engine.read(recover: !recovered || management.restores))
                         recovered = true
                         catalog()
                         rebuild()
                     }
-                    guard !stopping, authorized, !paused else { continue }
-                    let changes = changesToApply()
-                    guard !changes.isEmpty else { continue }
-                    try await accept(engine.apply(changes))
-                    rebuild()
+                    guard !stopping, authorized, !needsRead else { continue }
+                    try await applyManagement()
                 } catch {
+                    if management == .pausing || management == .resuming { management = .failed }
                     state = EngineState(error)
                     expansion.stop()
                     presence.stop()
@@ -381,13 +363,30 @@ extension Model {
         }
     }
 
-    private func changesToApply() -> [String: Bool] {
+    private func applyManagement() async throws {
+        if management == .pausing { management = .paused }
+        guard !management.restores else { return }
+        if management == .resuming { refreshConditions() }
         let off = presentation.hidden(items, sections: sections, revealing: revealing, suspended: suspended)
-        var changes: [String: Bool] = [:]
-        for id in snapshot.owned.subtracting(off) where snapshot.states[id] == false { changes[id] = true }
-        for id in resuming where snapshot.states[id] == true { changes[id] = true }
-        for id in off where snapshot.states[id] == true { changes[id] = false }
-        return changes
+        let changes = snapshot.changesToApply(off: off, resuming: resuming)
+        if !changes.isEmpty { try await accept(engine.apply(changes)) }
+        if management == .resuming, !needsRead {
+            management = .active
+            Defaults[.managementPaused] = false
+            rebuild()
+        } else if !changes.isEmpty { rebuild() }
+    }
+
+    func toggleManagement() {
+        management = management == .paused ? .resuming : .pausing
+        Defaults[.managementPaused] = true
+        interaction?.cancel()
+        revealing = nil
+        expansion.stop()
+        presence.stop()
+        presentation = Presentation()
+        scheduleExpiry()
+        requestRead()
     }
 
     func reveal(_ id: String?) async {
