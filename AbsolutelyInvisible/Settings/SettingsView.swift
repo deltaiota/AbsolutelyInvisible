@@ -187,6 +187,21 @@ struct SettingsView: View {
 }
 
 private extension SettingsView {
+    @ViewBuilder
+    func placementHint(_ managed: [BarItem]) -> some View {
+        if model.paused {
+            Text(settingsText("Management Paused"))
+        } else if managed.isEmpty {
+            Text(settingsText("Open an app with a menu bar icon to get started."))
+        } else if managed.allSatisfy({ $0.sectionID == nil }),
+                  let target = model.sections.first(where: { $0.policy == .onDemand && !model.expanded($0) }) {
+            let hint = settingsText("Drag an icon to “%@” to hide it. Click the menu bar arrows to find it again.")
+            Text(verbatim: String(format: hint, target.name))
+        } else if !model.sections.isEmpty {
+            Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
+        }
+    }
+
     var icons: some View {
         let managed = model.arrangedItems().filter(\.manageable)
         let grouped = Dictionary(grouping: managed, by: \.sectionID)
@@ -212,9 +227,8 @@ private extension SettingsView {
                 ForEach(model.sections) { section in
                     strip(grouped[section.id] ?? [], in: section, query: term)
                 }
-                if !managed.isEmpty {
-                    Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
-                        .font(.caption).foregroundStyle(.secondary)
+                if model.authorized, term.isEmpty {
+                    placementHint(managed).font(.caption).foregroundStyle(.secondary)
                 }
                 if !unavailable.isEmpty {
                     LuminareSection(settingsText("Unavailable")) {
