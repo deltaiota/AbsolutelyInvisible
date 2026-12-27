@@ -1,6 +1,26 @@
 import XCTest
 
 final class SearchTests: XCTestCase {
+    func testBackgroundRefreshDoesNotRetargetReturn() {
+        let index = SearchIndex()
+        let first = item("first", "Alpha")
+        let second = item("second", "Beta")
+        index.update(items: [first, second], sections: [])
+        let original = index.matches("")
+        index.update(items: [second], sections: [])
+        let remaining = index.matches("")
+        XCTAssertNil(SearchIndex.refreshedSelection(first.id, from: original, to: remaining))
+        XCTAssertEqual(SearchIndex.refreshedSelection(second.id, from: original, to: remaining), second.id)
+        XCTAssertNil(SearchIndex.refreshedSelection(nil, from: remaining, to: original))
+        XCTAssertEqual(SearchIndex.refreshedSelection(nil, from: [], to: remaining), second.id)
+        let restarted = BarItem(
+            id: first.id, name: first.name, processIdentifier: first.processIdentifier + 1,
+            manageable: true, visible: true, sectionID: nil
+        )
+        index.update(items: [restarted], sections: [])
+        XCTAssertNil(SearchIndex.refreshedSelection(first.id, from: original, to: index.matches("")))
+    }
+
     func testFuzzyMatchingAcrossNameSectionAndBundle() {
         let utilities = BarSection(name: "Utilities")
         let index = SearchIndex()

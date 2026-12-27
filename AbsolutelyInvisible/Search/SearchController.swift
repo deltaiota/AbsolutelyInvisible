@@ -92,7 +92,7 @@ final class SearchSession {
     var query = "" {
         didSet {
             guard query != oldValue else { return }
-            filter(keeping: nil)
+            filter()
         }
     }
 
@@ -111,13 +111,15 @@ final class SearchSession {
     func refresh() {
         guard panel?.isVisible == true else { return }
         index.update(items: model.arrangedItems(), sections: model.sections, scores: scores)
-        filter(keeping: selectedID)
+        filter(refreshing: true)
     }
 
-    private func filter(keeping id: String?) {
+    private func filter(refreshing: Bool = false) {
         lastPointer = NSEvent.mouseLocation
-        results = index.matches(query)
-        selectedID = results.contains { $0.id == id } ? id : results.first?.id
+        let matches = index.matches(query)
+        selectedID = refreshing ? SearchIndex.refreshedSelection(selectedID, from: results, to: matches) : matches
+            .first?.id
+        results = matches
         panel?.fit(count: results.count)
     }
 
@@ -130,8 +132,11 @@ final class SearchSession {
     }
 
     func move(_ offset: Int) {
-        guard let current = results.firstIndex(where: { $0.id == selectedID }) else { return }
         lastPointer = NSEvent.mouseLocation
+        guard let current = results.firstIndex(where: { $0.id == selectedID }) else {
+            selectedID = offset < 0 ? results.last?.id : results.first?.id
+            return
+        }
         let target = (current + offset + results.count) % results.count
         selectedID = results[target].id
     }
@@ -146,6 +151,7 @@ final class SearchSession {
     func open(_ item: BarItem, action: Model.MenuAction = .open) {
         guard let panel, panel.isVisible,
               let current = model.items.first(where: { $0.id == item.id }),
+              current.processIdentifier == item.processIdentifier,
               action == .open || (!model.paused && model.authorized && current.manageable),
               !model.isSearchOnly(current) || (action != .pin && !query.isEmpty) else { return }
         panel.orderOut(nil)

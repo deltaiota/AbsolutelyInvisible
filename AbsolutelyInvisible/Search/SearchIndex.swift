@@ -2,6 +2,12 @@ import Foundation
 import Fuse
 
 final class SearchIndex {
+    static func refreshedSelection(_ id: String?, from previous: [Entry], to current: [Entry]) -> String? {
+        guard !previous.isEmpty else { return current.first?.id }
+        guard let id, let old = previous.first(where: { $0.id == id }) else { return nil }
+        return current.first { $0.id == id && $0.item.processIdentifier == old.item.processIdentifier }?.id
+    }
+
     struct Entry: Identifiable {
         let item: BarItem
         let section: String?
