@@ -123,9 +123,10 @@ struct SearchView: View {
                 } else {
                     Image(systemSymbol: .appDashed).font(.title2).frame(width: 26)
                 }
-                Text(item.name).fontWeight(.medium).lineLimit(1).layoutPriority(1)
+                Text(item.name).fontWeight(.medium).lineLimit(1)
                 Spacer(minLength: 0)
                 metadata(entry, selected: selected)
+                    .layoutPriority(1)
             }
             .padding(.horizontal, 10)
             .frame(height: SearchPanel.rowHeight)
@@ -134,7 +135,7 @@ struct SearchView: View {
         .buttonStyle(.luminare(tinted: selected))
         .luminareRoundingBehavior(top: true, bottom: true)
         .focusable(false)
-        .help(item.name + " · " + item.id)
+        .help([item.name, entry.section, item.id].compactMap { $0 }.joined(separator: " · "))
         .contextMenu {
             if item.manageable, session.model.authorized, !session.model.paused {
                 Button(String(localized: "Show Temporarily")) { session.open(item, action: .reveal) }
