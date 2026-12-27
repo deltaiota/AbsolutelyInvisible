@@ -150,14 +150,16 @@ struct SettingsView: View {
     private var sections: some View {
         LuminareForm {
             ForEach(model.sections) { section in
-                if folded.contains(section.id) {
-                    sectionHeader(section)
-                } else {
-                    LuminareSection {
-                        displaySettings(section)
-                    } header: {
-                        sectionHeader(section)
+                let expanded = Binding(
+                    get: { !folded.contains(section.id) },
+                    set: { open in
+                        if open { folded.remove(section.id) } else { folded.insert(section.id) }
                     }
+                )
+                LuminareSection(isExpanded: expanded, disclosureLabel: Text(section.name)) {
+                    displaySettings(section)
+                } header: {
+                    sectionHeader(section)
                 }
             }
             if model.sections.isEmpty {
@@ -272,17 +274,6 @@ private extension SettingsView {
 
     private func sectionHeader(_ section: BarSection) -> some View {
         HStack(spacing: 8) {
-            Button {
-                if !folded.insert(section.id).inserted { folded.remove(section.id) }
-            } label: {
-                Image(systemSymbol: folded.contains(section.id) ? .chevronRight : .chevronDown)
-                    .font(.caption).frame(width: 20, height: 20)
-            }
-            .buttonStyle(.luminareIcon)
-            .accessibilityLabel(
-                (folded.contains(section.id) ? settingsText("Expand") : settingsText("Collapse")) +
-                    " " + section.name
-            )
             SectionIconPicker(section: section, model: model)
             if editingName == section.id {
                 TextField(settingsText("Section Name"), text: $nameDraft)
