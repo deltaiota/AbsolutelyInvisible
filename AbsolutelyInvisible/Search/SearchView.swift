@@ -26,6 +26,7 @@ struct SearchView: View {
                 results
             }
         }
+        .luminareCornerRadius(10)
         .padding(.horizontal, SearchPanel.inset)
         .padding(.bottom, SearchPanel.inset)
         .glassEffect(.regular, in: .rect(cornerRadius: 18))
@@ -63,11 +64,12 @@ struct SearchView: View {
                             Image(systemSymbol: .chevronRight)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luminare)
+                    .accessibilityHint(String(localized: "Settings…"))
                 } else {
                     Text(String(localized: "No menu bar apps", table: "Search"))
                 }
-            } else if session.query.isEmpty {
+            } else if session.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(String(localized: "Search apps or sections", table: "Search"))
             } else {
                 Text(String(localized: "No matches", table: "Search"))
@@ -75,6 +77,24 @@ struct SearchView: View {
         }
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func metadata(_ entry: SearchIndex.Entry, selected: Bool) -> some View {
+        HStack(spacing: 6) {
+            if !entry.item.visible {
+                Image(systemSymbol: .eyeSlash)
+                    .accessibilityLabel(String(localized: "Hidden", table: "Search"))
+            }
+            if let section = entry.section {
+                Text(section).lineLimit(1).truncationMode(.tail).frame(maxWidth: 126, alignment: .trailing)
+            }
+            Image(systemSymbol: .return)
+                .frame(width: 16)
+                .opacity(selected ? 1 : 0)
+                .accessibilityHidden(true)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
     }
 
     private func row(_ entry: SearchIndex.Entry) -> some View {
@@ -89,25 +109,16 @@ struct SearchView: View {
                 }
                 Text(item.name).fontWeight(.medium).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    if !item.visible {
-                        Image(systemSymbol: .eyeSlash)
-                            .accessibilityLabel(String(localized: "Hidden", table: "Search"))
-                    }
-                    if let section = entry.section { Text(section).lineLimit(1) }
-                    if selected { Image(systemSymbol: .return).accessibilityHidden(true) }
-                }
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                metadata(entry, selected: selected)
             }
             .padding(.horizontal, 10)
             .frame(height: SearchPanel.rowHeight)
             .contentShape(Rectangle())
-            .background(selected ? Color.primary.opacity(0.1) : .clear, in: .rect(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.luminare(tinted: selected))
+        .luminareRoundingBehavior(top: true, bottom: true)
         .focusable(false)
-        .accessibilityHint(item.id)
+        .help(item.name + " · " + item.id)
         .contextMenu {
             if item.manageable {
                 Button(String(localized: "Show Temporarily")) { session.open(item, action: .reveal) }

@@ -132,7 +132,8 @@ final class SearchSession {
     func move(_ offset: Int) {
         guard let current = results.firstIndex(where: { $0.id == selectedID }) else { return }
         lastPointer = NSEvent.mouseLocation
-        selectedID = results[min(max(0, current + offset), results.count - 1)].id
+        let target = (current + offset + results.count) % results.count
+        selectedID = results[target].id
     }
 
     func submit(_ action: Model.MenuAction = .open) {
