@@ -99,6 +99,10 @@ final class Model {
         }
     }
 
+    func placementChanges(for draft: BarSection) -> [(item: BarItem, destination: String?)] {
+        layout.placementChanges(for: draft, items: items)
+    }
+
     func arrangedItems() -> [BarItem] { layout.arranged(items) }
     func menuGroups() -> [MenuGroup] { layout.menuGroups(items) }
 

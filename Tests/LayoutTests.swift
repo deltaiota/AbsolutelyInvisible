@@ -128,6 +128,31 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(layout.searchOnlyIDs([matched]), ["offline", "rule"])
     }
 
+    func testPlacementPreviewShowsOnlyActualMovesAndFallbacks() {
+        var layout = Layout()
+        layout.sections[0].rule = "Old"
+        layout.sections[1].rule = "Backup"
+        let original = layout.sections[0]
+        var draft = original
+        draft.rule = "  fresh "
+        layout.pinned.insert("fresh.pin")
+        layout.assignments["fresh.manual"] = layout.sections[1].id
+        let items = ["Old Backup", "Old", "fresh.pin", "fresh.manual", "fresh.app"].map { id in
+            BarItem(
+                id: id,
+                name: id,
+                processIdentifier: 1,
+                manageable: true,
+                visible: true,
+                sectionID: layout.section(for: id, name: id)
+            )
+        }
+        let changes = layout.placementChanges(for: draft, items: items)
+        XCTAssertEqual(changes.map(\.item.id), ["Old Backup", "Old", "fresh.app"])
+        XCTAssertEqual(changes.map(\.destination), [layout.sections[1].name, nil, original.name])
+        XCTAssertTrue(layout.placementChanges(for: original, items: items).isEmpty)
+    }
+
     func testManualPlacementAndPinningTakePriorityOverRules() {
         let automatic = BarSection(name: "Automatic", rule: "dock")
         let assigned = BarSection(name: "Assigned", rule: "other")

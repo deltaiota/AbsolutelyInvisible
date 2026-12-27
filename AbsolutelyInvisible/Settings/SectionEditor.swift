@@ -24,6 +24,28 @@ struct SectionEditor: View {
                 .focused($focused)
                 .luminareRoundingBehavior(top: true, bottom: true)
             }
+            let changes = model.placementChanges(for: section)
+            if changes.isEmpty {
+                Text(settingsText("No current icons will move"))
+                    .foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(changes, id: \.item.id) { change in
+                            HStack {
+                                Text(change.item.name).help(change.item.id)
+                                Spacer()
+                                Image(systemName: "arrow.right").accessibilityHidden(true)
+                                Text(change.destination ?? settingsText("Always Visible"))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .lineLimit(1)
+                            .frame(height: 28)
+                        }
+                    }
+                }
+                .frame(height: CGFloat(min(5, changes.count)) * 28)
+            }
             HStack {
                 Spacer()
                 Button(TK.Action.cancel) { dismiss() }

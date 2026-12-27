@@ -222,6 +222,18 @@ struct Layout: Codable {
         }?.id
     }
 
+    func placementChanges(for draft: BarSection, items: [BarItem]) -> [(item: BarItem, destination: String?)] {
+        guard let index = sections.firstIndex(where: { $0.id == draft.id }) else { return [] }
+        var proposed = self
+        proposed.sections[index].rule = draft.rule.trimmingCharacters(in: .whitespacesAndNewlines)
+        return items.compactMap { item in
+            guard item.manageable else { return nil }
+            let next = proposed.section(for: item.id, name: item.name)
+            guard next != item.sectionID else { return nil }
+            return (item, sections.first { $0.id == next }?.name)
+        }
+    }
+
     mutating func remove(_ section: BarSection) {
         sections.removeAll { $0.id == section.id }
         assignments = assignments.filter { $0.value != section.id }
