@@ -6,9 +6,15 @@ final class ExpansionMonitor {
     private var candidates: [BarItem] = []
     private var tracking: Task<Void, Never>?
     var onFinished: ((BarItem) -> Void)?
+    var onAbandoned: (() -> Void)?
+
+    func applicationChanged() {
+        guard token != nil, tracking == nil, NSEvent.pressedMouseButtons == 0 else { return }
+        onAbandoned?()
+    }
 
     func update(_ items: [BarItem]) {
-        guard !items.isEmpty, AXIsProcessTrusted() else { stop(); return }
+        guard !items.isEmpty else { stop(); return }
         guard items != candidates else { return }
         stop()
         candidates = items
@@ -34,9 +40,15 @@ final class ExpansionMonitor {
         let location = CGPoint(x: point.x, y: main.frame.maxY - point.y)
         guard NSScreen.screens.contains(where: {
             $0.frame.contains(location) && location.y >= $0.frame.maxY - NSStatusBar.system.thickness - 2
-        }) else { return }
+        }) else {
+            // A click in an open menu belongs to the menu-close tracker.
+            if tracking == nil { onAbandoned?() }
+            return
+        }
+        guard AXIsProcessTrusted() else { return }
         tracking?.cancel()
         tracking = Task { [weak self, candidates] in
+            defer { if !Task.isCancelled { self?.tracking = nil } }
             for item in candidates {
                 guard !Task.isCancelled else { return }
                 let target = MenuAccess.Target(pid: item.processIdentifier)

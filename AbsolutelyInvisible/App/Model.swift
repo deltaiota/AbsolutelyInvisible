@@ -17,7 +17,7 @@ final class Model {
     var error: String? { state.message ?? interactionError }
     var interactionError: String?
     var folderMismatch = false
-    @ObservationIgnored private let expansion = ExpansionMonitor()
+    @ObservationIgnored let expansion = ExpansionMonitor()
     var suspended: Set<String> { snapshot.released.subtracting(resuming) }
     private var resuming: Set<String> = []
     var shortcutEnabled = Defaults[.globalSearch] {
@@ -57,6 +57,7 @@ final class Model {
         forgetExcludedUsage()
         access.onChange = { [weak self] in self?.rebuild() }
         expansion.onFinished = { [weak self] in self?.finishExpansion($0) }
+        expansion.onAbandoned = { [weak self] in self?.dismissExpansions() }
         presence.onRemoval = { [weak self] id, pid in
             guard let self, authorized, !stopping, !suspended.contains(id),
                   let app = applications[id], app.processIdentifier == pid, !app.isTerminated,
@@ -332,7 +333,7 @@ extension Model {
         folderMismatch = false
     }
 
-    private func reconcile() {
+    func reconcile() {
         guard !stopping else { return }
         pending = true
         guard worker == nil else { return }

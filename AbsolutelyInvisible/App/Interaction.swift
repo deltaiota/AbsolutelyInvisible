@@ -2,6 +2,12 @@ import AppKit
 import Defaults
 
 extension Model {
+    func dismissExpansions() {
+        presentation.endExpansions()
+        expansion.stop()
+        reconcile()
+    }
+
     func requiresTracking(_ item: BarItem) -> Bool {
         guard !paused, let section = sections.first(where: { $0.id == item.sectionID }) else { return false }
         return !item.visible || section.policy == .temporarily || section.policy == .searchOnly ||

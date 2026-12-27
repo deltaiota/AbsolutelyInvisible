@@ -43,7 +43,7 @@ extension Model {
         }
     }
 
-    @objc func foregroundChanged() {
+    func foregroundChanged() {
         guard !management.restores, sections.contains(where: { $0.policy == .foreground }),
               let identifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
               presentation.activate(identifier, sections: sections) else { return }

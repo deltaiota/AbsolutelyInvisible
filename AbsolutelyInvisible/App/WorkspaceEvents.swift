@@ -40,7 +40,7 @@ extension Model {
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(
             self,
-            selector: #selector(foregroundChanged),
+            selector: #selector(applicationActivated),
             name: NSWorkspace.didActivateApplicationNotification,
             object: nil
         )
@@ -62,6 +62,11 @@ extension Model {
             name: NSWorkspace.didDeactivateApplicationNotification,
             object: nil
         )
+    }
+
+    @objc private func applicationActivated() {
+        expansion.applicationChanged()
+        foregroundChanged()
     }
 
     @objc private func systemChanged(_ notification: Notification) {
