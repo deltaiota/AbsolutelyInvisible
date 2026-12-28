@@ -69,7 +69,7 @@ final class StripDrag {
         defer { reset() }
         guard active?.item.id == id,
               let target = frames.first(where: { $0.value.contains(point) }) else { return }
-        let items = model.arrangedItems().filter { $0.manageable && $0.sectionID == target.key }
+        let items = model.placementItems().filter { $0.manageable && $0.sectionID == target.key }
         let index = StripMetrics.index(at: point, in: target.value, count: items.count)
         model.move(id, to: target.key, before: items.dropFirst(index).first?.id)
     }
@@ -194,15 +194,11 @@ struct ItemStrip: View {
         return policyTitle(section.policy)
     }
 
-    private func cell(_ item: BarItem) -> some View {
-        let hint = reason(item)
-        let matches = item.matchesIcon(query)
-        let suspended = model.suspended.contains(item.id)
-        let searchOnly = model.isSearchOnly(item)
-        let label = StripIcon(icon: model.icon(for: item))
+    private func icon(_ item: BarItem) -> some View {
+        StripIcon(icon: model.icon(for: item))
             .frame(width: 42, height: 42)
             .overlay(alignment: .bottomTrailing) {
-                if suspended {
+                if !item.isInactive, model.suspended.contains(item.id) {
                     Image(systemSymbol: .exclamationmarkTriangleFill)
                         .font(.system(size: 10))
                         .foregroundStyle(.yellow)
@@ -210,8 +206,15 @@ struct ItemStrip: View {
                 }
             }
             .contentShape(Rectangle())
+    }
+
+    private func cell(_ item: BarItem) -> some View {
+        let hint = item.isInactive ? settingsText("Not Running") : reason(item)
+        let matches = item.matchesIcon(query)
+        let label = icon(item)
+        let canOpen = !item.isInactive && !model.isSearchOnly(item)
         return Group {
-            if searchOnly, item.manageable {
+            if !canOpen, item.manageable {
                 Button { placementID = item.id } label: { label }
                     .buttonStyle(.luminareIcon)
                     .popover(isPresented: Binding(
@@ -227,18 +230,21 @@ struct ItemStrip: View {
             } else {
                 Button { model.open(item) } label: { label }
                     .buttonStyle(.luminareIcon)
-                    .disabled(searchOnly)
+                    .disabled(!canOpen)
             }
         }
         .frame(width: StripMetrics.cell, height: StripMetrics.cell)
         .id(item.id)
+        .opacity(item.isInactive ? 0.45 : 1)
         .opacity(matches ? 1 : 0.25)
         .accessibilityLabel(item.name)
         .accessibilityHint(hint)
         .help("\(item.name) — \(hint)")
         .contextMenu {
-            if !searchOnly { Button(settingsText("Open Menu")) { model.open(item) } }
-            if !searchOnly, item.manageable { Divider() }
+            if canOpen {
+                Button(settingsText("Open Menu")) { model.open(item) }
+                if item.manageable { Divider() }
+            }
             if item.manageable { placementActions(item) }
         }
         .accessibilityActions {
@@ -247,6 +253,12 @@ struct ItemStrip: View {
     }
 
     @ViewBuilder private func placementActions(_ item: BarItem) -> some View {
+        if item.isInactive {
+            Button(settingsText("Remove from List")) {
+                placementID = nil
+                model.inactiveIcons.remove(item.id)
+            }
+        }
         if !model.usesRules(item) {
             Button(settingsText("Use Automatic Placement")) { model.automate(item) }
         }

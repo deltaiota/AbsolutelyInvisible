@@ -271,6 +271,16 @@
         }
       }
     },
+    "Not Running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未运行"
+          }
+        }
+      }
+    },
     "Open Menu": {
       "localizations": {
         "zh-Hans": {
@@ -307,6 +317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "刷新"
+          }
+        }
+      }
+    },
+    "Remove from List": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从列表移除"
           }
         }
       }

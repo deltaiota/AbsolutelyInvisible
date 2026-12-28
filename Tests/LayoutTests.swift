@@ -141,6 +141,28 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(layout.menuGroups(items).flatMap(\.items).map(\.id), ["pinned"])
     }
 
+    func testInactivePlacementSurvivesRemovalAndRelaunch() throws {
+        var layout = Layout()
+        let target = layout.sections[1].id
+        layout.sections[0].rule = "Editor"
+        let installed = ["edit": InstalledIcon(name: "Editor", url: URL(fileURLWithPath: "/Apps/Editor.app"))]
+        let live = BarItem(id: "other", name: "Browser", processIdentifier: 9, manageable: true,
+                           visible: true, sectionID: target)
+        let board = layout.placementItems([live], inactive: installed)
+        let editor = try XCTUnwrap(board.first { $0.id == "edit" })
+        XCTAssertTrue(editor.isInactive)
+        XCTAssertEqual(editor.sectionID, layout.sections[0].id)
+        XCTAssertTrue(layout.move("edit", to: target, before: live.id, in: board))
+        XCTAssertEqual(layout.placementItems([live], inactive: [:]), [live])
+        layout = try JSONDecoder().decode(Layout.self, from: JSONEncoder().encode(layout))
+        let section = layout.section(for: editor.id, name: editor.name)
+        XCTAssertEqual(section, target)
+        let running = BarItem(id: editor.id, name: editor.name, processIdentifier: 42, manageable: true,
+                              visible: false, sectionID: section)
+        XCTAssertEqual(layout.placementItems([live, running], inactive: installed), [running, live])
+        XCTAssertEqual(layout.placementItems([live], inactive: installed).map(\.id), [editor.id, live.id])
+    }
+
     func testSearchOnlyPolicyExcludesOfflineAssignmentsAndRunningRuleMatches() {
         var layout = Layout()
         let group = layout.sections[1].id

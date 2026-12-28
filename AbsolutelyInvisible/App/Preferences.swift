@@ -10,6 +10,7 @@ extension Defaults.Keys {
     /// Older builds store a JSON blob, not a property-list dictionary.
     static let layout = Key<Data?>("layout")
     static let menuUsage = Key<MenuUsage?>("menuUsage")
+    static let knownIcons = Key<Set<String>?>("knownIcons")
 }
 
 enum StatusIcon: String, CaseIterable, Defaults.Serializable {

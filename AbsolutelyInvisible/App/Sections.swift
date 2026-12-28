@@ -4,6 +4,7 @@ struct BarItem: Identifiable, Equatable {
     let id: String
     let name: String
     let processIdentifier: pid_t
+    var isInactive: Bool { processIdentifier == 0 }
     let manageable: Bool
     let visible: Bool
     let sectionID: UUID?
@@ -110,6 +111,11 @@ struct BarSection: Identifiable, Codable, Equatable {
     }
 }
 
+struct InstalledIcon: Equatable, Sendable {
+    let name: String
+    let url: URL
+}
+
 struct MenuGroup {
     let section: BarSection?
     let items: [BarItem]
@@ -197,6 +203,20 @@ struct Layout: Codable {
             if let members = grouped[section.id] { result.append(MenuGroup(section: section, items: members)) }
         }
         return result
+    }
+
+    func placementItems(_ live: [BarItem], inactive: [String: InstalledIcon]) -> [BarItem] {
+        guard !inactive.isEmpty else { return arranged(live) }
+        let running = Set(live.map(\.id))
+        var combined = live
+        for (id, app) in inactive where !running.contains(id) {
+            combined.append(BarItem(
+                id: id, name: app.name, processIdentifier: 0, manageable: true, visible: false,
+                sectionID: section(for: id, name: app.name)
+            ))
+        }
+        combined.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return arranged(combined)
     }
 
     func arranged(_ items: [BarItem]) -> [BarItem] {

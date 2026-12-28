@@ -49,6 +49,7 @@ final class Model {
     @ObservationIgnored private(set) var applications: [String: NSRunningApplication] = [:]
     @ObservationIgnored private var inspectorCount = 0
     @ObservationIgnored private var icons: [pid_t: NSImage] = [:]
+    let inactiveIcons = InactiveIcons()
     func start() {
         forgetExcludedUsage()
         access.onChange = { [weak self] in self?.rebuild() }
@@ -96,15 +97,16 @@ final class Model {
     }
 
     func placementChanges(for draft: BarSection) -> [(item: BarItem, destination: String?)] {
-        layout.placementChanges(for: draft, items: items)
+        layout.placementChanges(for: draft, items: placementItems())
     }
 
     func arrangedItems() -> [BarItem] { layout.arranged(items) }
+    func placementItems() -> [BarItem] { layout.placementItems(items, inactive: inactiveIcons.installed) }
     func menuGroups() -> [MenuGroup] { layout.menuGroups(items) }
 
     func move(_ id: String, to destination: UUID?, before anchor: String? = nil) {
         let old = layout
-        guard authorized, layout.move(id, to: destination, before: anchor, in: arrangedItems()) else { return }
+        guard authorized, layout.move(id, to: destination, before: anchor, in: placementItems()) else { return }
         undo = (old, id)
         if old.assignments[id] != layout.assignments[id] || old.pinned.contains(id) != layout.pinned.contains(id) {
             presentation.reset(id)
@@ -121,9 +123,7 @@ final class Model {
         update()
     }
 
-    func usesRules(_ item: BarItem) -> Bool {
-        layout.assignments[item.id] == nil && !layout.pinned.contains(item.id)
-    }
+    func usesRules(_ item: BarItem) -> Bool { layout.assignments[item.id] == nil && !isPinned(item) }
 
     func automate(_ item: BarItem) {
         undo = nil
@@ -234,6 +234,7 @@ extension Model {
 
     func icon(for item: BarItem) -> NSImage? {
         guard inspectorCount > 0 else { return nil }
+        if item.isInactive { return inactiveIcons.image(for: item.id) }
         let pid = item.processIdentifier
         if let icon = icons[pid] { return icon }
         guard let app = applications[item.id], app.processIdentifier == pid,
@@ -273,6 +274,7 @@ extension Model {
             }
         }
         applications = running
+        if authorized { inactiveIcons.update(snapshot, running: running, layout: layout) }
         if inspectorCount > 0, AXIsProcessTrusted() {
             access.discover(running.filter { snapshot.states[$0.key] == nil })
         }

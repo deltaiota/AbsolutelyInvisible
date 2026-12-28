@@ -29,6 +29,7 @@ Click the double chevron to search, drag down to choose a section, or right-clic
 ## What It Can Do
 
 - **Organize icons.** In **Settings → Sections**, drag icons between sections. Dragging within a section changes the order in the inspector, not in the menu bar.
+- **Organize apps without opening them.** You can drag dimmed icons just like running apps. Right-click a dimmed icon and choose **Remove from List** to hide it until the app runs again. Its placement is preserved.
 - **Show a section on demand.** Drag down from the double chevron and release over a section to expand or collapse it.
 - **Show icons automatically.** Choose **Smart** to show icons briefly when they appear, while an app is running or in front, or when an external display is connected. Set a delay to keep icons visible during brief app switches.
 - **Group related apps.** Choose **Edit Automatic Placement…** and enter one keyword per row. The first section with a keyword matching the app name or bundle ID wins. Preview moves before saving. Manual placement takes priority until you right-click the icon and choose **Use Automatic Placement**.

@@ -83,7 +83,10 @@ struct SettingsView: View {
                             headerButton(.arrowUturnBackward, settingsText("Undo Move")) { model.undoMove() }
                                 .keyboardShortcut("z", modifiers: .command)
                                 .disabled(!model.canUndoMove)
-                            headerButton(.arrowClockwise, settingsText("Refresh")) { model.refresh() }
+                            headerButton(.arrowClockwise, settingsText("Refresh")) {
+                                model.inactiveIcons.refresh()
+                                model.refresh()
+                            }
                         }
                     }
                     .padding(.trailing, 8)
@@ -200,7 +203,7 @@ struct SettingsView: View {
 
 private extension SettingsView {
     var icons: some View {
-        let managed = model.arrangedItems().filter(\.manageable)
+        let managed = model.placementItems().filter(\.manageable)
         let grouped = Dictionary(grouping: managed, by: \.sectionID)
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let unavailable = model.items.filter { !$0.manageable }
@@ -256,6 +259,8 @@ private extension SettingsView {
                 }
             }
             .modifier(MenuPermissionAlert(model: model))
+            .task(id: model.inactiveIcons.revision) { await model.inactiveIcons.resolve() }
+            .onDisappear { model.inactiveIcons.clear() }
             .onChange(of: drag.active?.point) { _, point in
                 autoScroll(point, with: proxy)
             }
