@@ -109,17 +109,16 @@ final class AbsolutelyInvisibleApp: NSObject, NSApplicationDelegate {
             item.target = self
             return item
         }
-        _ = add(String(localized: "Search Menu Bar…"), #selector(showSearch))
+        let searchItem = add(String(localized: "Search Menu Bar…"), #selector(showSearch))
+        if model.shortcutEnabled { searchItem.setShortcut(for: .menuSearch) }
+        let hotKey = add(settingsText("Global Search Shortcut"), #selector(toggleShortcut))
+        hotKey.state = model.shortcutEnabled ? .on : .off
         if model.authorized, !model.paused { addSections(to: menu) }
         menu.addItem(.separator())
         if model.authorized || model.paused {
             let action = add(model.management.title, #selector(toggleManagement))
             if model.management.busy { action.action = nil }
         }
-        let combination = KeyboardShortcuts.getShortcut(for: .menuSearch)?.description ?? ""
-        let caption = settingsText("Global Search Shortcut") + (combination.isEmpty ? "" : " (\(combination))")
-        let hotKey = add(caption, #selector(toggleShortcut))
-        hotKey.state = model.shortcutEnabled ? .on : .off
         add(String(localized: "Settings…"), #selector(settings)).keyEquivalent = ","
         #if !DEBUG
             let update = add(AppUpdates.title, #selector(checkForUpdates))
