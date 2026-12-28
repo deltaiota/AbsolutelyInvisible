@@ -59,7 +59,6 @@ extension SettingsView {
             .accessibilityLabel(title)
         }
         .padding(.leading, 12)
-        .padding(.trailing, 4)
     }
 
     private func policyBinding(for section: BarSection) -> Binding<DisplayPolicy> {
