@@ -161,9 +161,19 @@ private final class PickerSelection {
 }
 
 struct MenuSelectionHighlight: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var fill: Color {
+        if reduceTransparency { return Color(nsColor: .unemphasizedSelectedContentBackgroundColor) }
+        let opacity = scheme == .dark ? 0.13 : 0.08
+        return Color.primary.opacity(contrast == .increased ? 0.22 : opacity)
+    }
+
     var body: some View {
         RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
+            .fill(fill)
             .transition(.opacity)
     }
 }
