@@ -135,8 +135,6 @@ struct SettingsView: View {
         )) {
             if let editor { SectionEditor(section: editor, model: model) }
         }
-        .luminareModalStyle(.sheet)
-        .luminareModalClosesOnDefocus(false)
         .alert(settingsText("Remove Section?"), isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         ), presenting: removing) { section in
