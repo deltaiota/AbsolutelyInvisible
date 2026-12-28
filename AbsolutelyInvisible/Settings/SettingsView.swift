@@ -24,7 +24,7 @@ struct SettingsView: View {
     }
 
     @State private var query = ""
-    @State private var editor: BarSection?
+    @State private var editor: UUID?
     @State private var removing: BarSection?
     @State private var folded: Set<UUID> = []
     @State private var editingName: UUID?
@@ -130,11 +130,6 @@ struct SettingsView: View {
             if let oldValue, oldValue != newValue { finishRenaming(oldValue) }
         }
         .ignoresSafeArea()
-        .luminareModal(isPresented: Binding(
-            get: { editor != nil }, set: { if !$0 { editor = nil } }
-        )) {
-            if let editor { SectionEditor(section: editor, model: model) }
-        }
         .alert(settingsText("Remove Section?"), isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
         ), presenting: removing) { section in
@@ -172,6 +167,12 @@ struct SettingsView: View {
                     sectionHeader(section)
                 }
                 .modifier(SectionDropTarget(model: model, id: section.id))
+                .luminareModal(isPresented: Binding(
+                    get: { editor == section.id },
+                    set: { if !$0, editor == section.id { editor = nil } }
+                )) {
+                    SectionEditor(section: section, model: model)
+                }
                 .id(section.id)
             }
             if model.sections.isEmpty {
@@ -312,7 +313,7 @@ private extension SettingsView {
             }
             Menu {
                 Button(settingsText("Rename")) { beginRenaming(section) }
-                Button(settingsText("Edit Automatic Placement…")) { editor = section }
+                Button(settingsText("Edit Automatic Placement…")) { editor = section.id }
                 Button(TK.Action.remove, role: .destructive) { removing = section }
             } label: {
                 Image(systemSymbol: .ellipsis)
