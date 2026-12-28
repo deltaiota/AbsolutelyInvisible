@@ -163,7 +163,7 @@ private final class PickerSelection {
 struct MenuSelectionHighlight: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(Color.accentColor.opacity(0.16))
+            .fill(Color(nsColor: .unemphasizedSelectedContentBackgroundColor))
             .transition(.opacity)
     }
 }

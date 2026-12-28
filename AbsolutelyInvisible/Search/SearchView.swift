@@ -5,6 +5,8 @@ import SwiftUI
 
 struct SearchView: View {
     @Bindable var session: SearchSession
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,6 +41,11 @@ struct SearchView: View {
         }
         .padding(.horizontal, SearchPanel.inset)
         .padding(.bottom, SearchPanel.inset)
+        .blur(radius: appeared || reduceMotion ? 0 : 6)
+        .opacity(appeared || reduceMotion ? 1 : 0.35)
+        .onAppear {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { appeared = true }
+        }
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
         .onChange(of: session.model.items) { session.refresh() }
         .onChange(of: session.model.sections) { session.refresh() }
