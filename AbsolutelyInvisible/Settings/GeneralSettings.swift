@@ -59,7 +59,6 @@ struct GeneralSettings: View {
                     Label(choice.title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .luminareContentSize(hasFixedHeight: true)
-                .luminareRoundingBehavior(top: true, bottom: true)
             }
             LuminareSection(settingsText("Search")) {
                 LuminareToggle(settingsText("Global Search Shortcut"), isOn: Binding(
