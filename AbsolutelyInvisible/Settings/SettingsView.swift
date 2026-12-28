@@ -289,8 +289,9 @@ private extension SettingsView {
         HStack(spacing: 8) {
             SectionIconPicker(section: section, model: model)
             if editingName == section.id {
-                TextField(settingsText("Section Name"), text: $nameDraft)
-                    .textFieldStyle(.plain)
+                LuminareTextField(settingsText("Section Name"), text: Binding(
+                    get: { nameDraft }, set: { nameDraft = $0 ?? "" }
+                ))
                     .fontWeight(.medium)
                     .focused($focusedName, equals: section.id)
                     .onSubmit { focusedName = nil }

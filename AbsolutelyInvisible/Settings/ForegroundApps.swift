@@ -45,7 +45,7 @@ struct TriggerApps: View {
                     .buttonStyle(.luminare)
                     .onAppear { apps = catalog() }
             }
-            Toggle(settingsText("Or external display connected"), isOn: Binding(
+            LuminareToggle(settingsText("Or external display connected"), isOn: Binding(
                 get: { section.orDisplay }, set: { value in update { $0.orDisplay = value } }
             ))
         }
@@ -54,19 +54,17 @@ struct TriggerApps: View {
 
     private var chooser: some View {
         VStack {
-            LuminareTextField(settingsText("Search apps"), text: Binding(
-                get: { query }, set: { query = $0 ?? "" }
-            ))
-            .focused($searching)
-            .onAppear { searching = true }
+            LuminareSearchField(settingsText("Search apps"), text: $query)
+                .focused($searching)
+                .onAppear { searching = true }
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
             let matches = term.isEmpty ? apps : apps.filter {
                 $0.name.localizedStandardContains(term) || $0.id.localizedStandardContains(term)
             }
-            List {
-                Group {
+            ScrollView {
+                LazyVStack(spacing: 2) {
                     ForEach(matches) { app in
-                        Toggle(isOn: Binding(
+                        LuminareToggle(isOn: Binding(
                             get: { section.triggers[app.id] != nil },
                             set: { set(app.id, $0 ? app.name : nil) }
                         )) {
@@ -79,12 +77,11 @@ struct TriggerApps: View {
                                 }
                                 Text(app.name).lineLimit(1)
                             }
-                        }.toggleStyle(.checkbox).help(app.id)
+                        }
+                        .help(app.id)
                     }
                 }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
             .overlay {
                 if matches.isEmpty { Text(settingsText("No matching apps")).foregroundStyle(.secondary) }
             }

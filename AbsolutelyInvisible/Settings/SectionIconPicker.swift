@@ -38,14 +38,8 @@ struct SectionIconPicker: View {
                             .foregroundStyle(section.symbol == symbol ? Color.accentColor : .primary)
                             .frame(width: 32, height: 32)
                             .contentShape(Rectangle())
-                            .overlay {
-                                if section.symbol == symbol {
-                                    RoundedRectangle(cornerRadius: 6)
-                                        .strokeBorder(.tint, lineWidth: 1.5)
-                                }
-                            }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.luminareIcon)
                     .accessibilityAddTraits(section.symbol == symbol ? .isSelected : [])
                 }
             }
