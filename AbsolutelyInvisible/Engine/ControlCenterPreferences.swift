@@ -4,25 +4,29 @@ import Foundation
 
 extension SwitchStore.Parsed {
     // Control Center may still associate a signed installation solely with an ad-hoc debug executable.
-    mutating func updateLocation(_ id: String, hiding: Bool, installed: (String) -> Bool, restoring: Bool) -> Bool? {
+    mutating func attachLocation(_ id: String, installed: (String) -> Bool) -> Bool? {
         guard let index = positions[id], var entry = contents[index] as? [String: Any],
-              var locations = entry["menuItemLocations"] as? [[String: Any]], !locations.isEmpty else { return nil }
-        let location = ["bundle": ["_0": id]]
-        if hiding {
-            guard locations.allSatisfy({ item in
-                guard let path = (item["adhocBinary"] as? [String: [String: String]])?["_0"]?["relative"],
-                      let url = URL(string: path), url.isFileURL else { return false }
-                return !url.path.hasPrefix("/Applications/")
-            }), installed(id) else { return nil }
-            locations.append(location)
-        } else {
-            guard restoring, locations.count > 1, let last = locations.last,
-                  NSDictionary(dictionary: last).isEqual(to: location) else { return nil }
-            locations.removeLast()
-        }
+              var locations = entry["menuItemLocations"] as? [[String: Any]], !locations.isEmpty,
+              locations.allSatisfy({ item in
+                  guard let path = (item["adhocBinary"] as? [String: [String: String]])?["_0"]?["relative"],
+                        let url = URL(string: path), url.isFileURL else { return false }
+                  return !url.path.hasPrefix("/Applications/")
+              }), installed(id) else { return nil }
+        locations.append(["bundle": ["_0": id]])
         entry["menuItemLocations"] = locations
         contents[index] = entry
-        return hiding ? true : nil
+        return true
+    }
+
+    mutating func detachLocation(_ id: String) {
+        guard let index = positions[id], var entry = contents[index] as? [String: Any],
+              var locations = entry["menuItemLocations"] as? [[String: Any]], locations.count > 1,
+              let match = locations.firstIndex(where: {
+                  NSDictionary(dictionary: $0).isEqual(to: ["bundle": ["_0": id]])
+              }) else { return }
+        locations.remove(at: match)
+        entry["menuItemLocations"] = locations
+        contents[index] = entry
     }
 }
 

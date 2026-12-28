@@ -134,11 +134,11 @@ final class SwitchStore: @unchecked Sendable {
             guard !protected.contains(bundleID), let before = parsed.values[bundleID],
                   before != desired else { continue }
             let original = overrides[bundleID]?.original ?? before
-            let added = parsed.updateLocation(bundleID, hiding: !desired, installed: installed,
-                                              restoring: overrides[bundleID]?.addedLocation == true)
+            // A reveal must target the same signed binary as the hide. Only restorePass removes our location.
+            let added = overrides[bundleID]?.addedLocation ?? parsed.attachLocation(bundleID, installed: installed)
             pending.append(Pending(bundleID: bundleID, original: original, before: before, after: desired,
                                    addedLocation: added))
-            if desired == original {
+            if desired == original, added != true {
                 overrides.removeValue(forKey: bundleID)
             } else {
                 overrides[bundleID] = Override(bundleID: bundleID, original: original, applied: desired,
@@ -228,7 +228,7 @@ final class SwitchStore: @unchecked Sendable {
                 continue
             }
             if current == item.after {
-                if item.after == item.original {
+                if item.after == item.original, item.addedLocation != true {
                     overrides.removeValue(forKey: item.bundleID)
                 } else {
                     overrides[item.bundleID] = Override(bundleID: item.bundleID, original: item.original,
@@ -243,12 +243,9 @@ final class SwitchStore: @unchecked Sendable {
         var released = Set(journal.released)
         for (bundleID, item) in overrides where !unresolvedIDs.contains(bundleID) {
             guard let current = values[bundleID] else { continue }
-            if current == item.original {
-                overrides.removeValue(forKey: bundleID)
-                released.insert(bundleID)
-            } else if current != item.applied {
-                throw StoreError.corruptJournal
-            }
+            guard current != item.applied else { continue }
+            overrides.removeValue(forKey: bundleID)
+            released.insert(bundleID)
         }
 
         journal.overrides = overrides.values.sorted { $0.bundleID < $1.bundleID }
@@ -260,7 +257,7 @@ final class SwitchStore: @unchecked Sendable {
         let restoring = journal.overrides.filter { parsed.positions[$0.bundleID] != nil }
         for item in restoring {
             if item.addedLocation == true {
-                _ = parsed.updateLocation(item.bundleID, hiding: false, installed: { _ in false }, restoring: true)
+                parsed.detachLocation(item.bundleID)
             }
             set(item.original, for: item.bundleID, in: &parsed)
         }
@@ -268,7 +265,7 @@ final class SwitchStore: @unchecked Sendable {
     }
 
     private func journalPreparingRestore(_ restoring: [Override], from journal: Journal) -> Journal {
-        let pending = restoring.map {
+        let pending = restoring.filter { $0.original != $0.applied }.map {
             Pending(bundleID: $0.bundleID, original: $0.original, before: $0.applied, after: $0.original)
         }
         return Journal(overrides: journal.overrides, pending: journal.pending + pending, released: journal.released)
@@ -321,7 +318,7 @@ extension SwitchStore {
               Set(releasedIDs).count == releasedIDs.count,
               !(overrideIDs + pendingIDs + releasedIDs).contains(where: { $0.isEmpty || Self.isApple($0) }),
               Set(releasedIDs).isDisjoint(with: overrideIDs + pendingIDs),
-              journal.overrides.allSatisfy({ $0.original != $0.applied }),
+              journal.overrides.allSatisfy({ $0.original != $0.applied || ($0.original && $0.addedLocation == true) }),
               journal.pending.allSatisfy({ $0.before != $0.after }) else {
             throw StoreError.corruptJournal
         }

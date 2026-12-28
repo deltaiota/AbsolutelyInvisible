@@ -19,6 +19,19 @@ extension StoreTests {
         try store.apply(["tool": false])
         XCTAssertEqual(try locations(), [old] as NSArray)
         try store.restore()
+        try store.apply(["tool": false], installed: { $0 == "tool" })
+        try store.apply(["tool": true])
+        XCTAssertEqual(try locations(), [old, owner] as NSArray)
+        XCTAssertEqual(try store.snapshot(recover: false).states["tool"], true)
+        try store.apply(["tool": false])
+        XCTAssertEqual(try locations(), [old, owner] as NSArray)
+        preferences.fault = .afterWrite
+        XCTAssertThrowsError(try store.apply(["tool": true]))
+        preferences.fault = nil
+        XCTAssertEqual(try store.snapshot(recover: false).owned, ["tool"])
+        XCTAssertEqual(try locations(), [old, owner] as NSArray)
+        try store.restore()
+        XCTAssertEqual(try locations(), [old] as NSArray)
         preferences.fault = .afterWrite
         XCTAssertThrowsError(try store.apply(["tool": false], installed: { $0 == "tool" }))
         XCTAssertEqual(try locations(), [old, owner] as NSArray)
