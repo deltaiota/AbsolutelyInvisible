@@ -100,11 +100,15 @@ private final class PickerPanel: NSPanel {
     private let selection = PickerSelection()
     private var lastPoint: CGPoint?
 
-    init(groups: [BarSection], expanded: Set<UUID>, anchor: CGRect, screen: CGRect) {
+    private var paging = SectionPickerLayout.Paging()
+    private let start = ContinuousClock.now
+
+    init?(groups: [BarSection], expanded: Set<UUID>, anchor: CGRect, screen: CGRect) {
         self.groups = groups
         let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
         let widths = groups.map { ($0.name as NSString).size(withAttributes: [.font: font]).width }
         self.geometry = SectionPickerLayout(anchor: anchor, screen: screen, labelWidths: widths)
+        guard !geometry.frame.isEmpty else { return nil }
         super.init(
             contentRect: geometry.frame,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -132,9 +136,13 @@ private final class PickerPanel: NSPanel {
     }
 
     func track(_ point: CGPoint) -> UUID? {
+        if geometry.pageCount > 1 {
+            let step = geometry.pageStep(at: point, page: paging.page)
+            if paging.advance(step, at: start.duration(to: .now)) { selection.page = paging.page }
+        }
         if lastPoint != point {
             lastPoint = point
-            let next = geometry.target(at: point, active: selection.hit)
+            let next = geometry.target(at: point, active: selection.hit, page: paging.page)
             if next != selection.hit { selection.hit = next }
         }
         return selection.hit.map { groups[$0.index].id }
@@ -158,9 +166,11 @@ private final class PickerPanel: NSPanel {
 @Observable
 private final class PickerSelection {
     var hit: SectionPickerLayout.Hit?
+    var page = 0
 }
 
 struct MenuSelectionHighlight: View {
+    var cornerRadius: CGFloat = 9
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -172,7 +182,7 @@ struct MenuSelectionHighlight: View {
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous)
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(fill)
             .transition(.opacity)
     }
@@ -188,13 +198,32 @@ private struct PickerStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.pitch - Metrics.rowHeight) {
-            ForEach(0 ..< geometry.rows, id: \.self) { row in
+            ForEach(geometry.visibleRange(page: selection.page), id: \.self) { row in
                 strip(row)
             }
         }
         .frame(width: geometry.frame.width, height: geometry.frame.height, alignment: .topLeading)
+        .overlay(alignment: .bottom) {
+            if geometry.pageCount > 1 { pager }
+        }
         .environment(\.layoutDirection, .leftToRight)
         .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: selection.hit)
+    }
+
+    private var pager: some View {
+        HStack(spacing: 0) {
+            Image(systemName: "chevron.left")
+                .frame(width: Metrics.arrowWidth)
+                .opacity(selection.page == 0 ? 0.3 : 1)
+            Text(verbatim: "\(selection.page + 1)/\(geometry.pageCount)")
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+            Image(systemName: "chevron.right")
+                .frame(width: Metrics.arrowWidth)
+                .opacity(selection.page + 1 == geometry.pageCount ? 0.3 : 1)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .frame(width: Metrics.pagerWidth, height: Metrics.pagerHeight)
+        .glassEffect(.regular, in: .capsule)
     }
 
     private func strip(_ row: Int) -> some View {
@@ -207,13 +236,13 @@ private struct PickerStrip: View {
         }
         .background(alignment: .leading) {
             if let hit {
-                MenuSelectionHighlight()
+                MenuSelectionHighlight(cornerRadius: Metrics.height / 2)
                     .frame(width: Metrics.cell + geometry.extra[hit.index], height: Metrics.height)
                     .offset(x: CGFloat(hit.index - indices.lowerBound) * Metrics.cell)
             }
         }
         .padding(Metrics.inset)
-        .glassEffect(.regular, in: .rect(cornerRadius: 13))
+        .glassEffect(.regular, in: .capsule)
         .offset(x: hit?.stripX ?? geometry.restingX(in: row))
     }
 
