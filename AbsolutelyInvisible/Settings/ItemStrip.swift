@@ -2,6 +2,26 @@ import Luminare
 import SFSafeSymbols
 import SwiftUI
 
+extension SettingsView {
+    @ViewBuilder
+    func placementHint(_ managed: [BarItem]) -> some View {
+        if model.paused {
+            Text(settingsText("Management Paused"))
+        } else if managed.isEmpty {
+            Text(settingsText("Open an app with a menu bar icon to get started."))
+        } else if managed.allSatisfy({ $0.sectionID == nil }),
+                  let target = model.sections.first(where: { $0.policy == .onDemand && !model.expanded($0) }) {
+            let hint = settingsText("Drag an icon to “%@” to hide it. Click our menu bar icon to search.")
+            Text(verbatim: String(format: hint, target.name))
+        } else if !hasPickedSection, managed.contains(where: {
+            $0.sectionID != nil && !model.isSearchOnly($0)
+        }) {
+            Text(String(localized: "Drag down from the menu bar icon to switch sections"))
+        } else if !model.sections.isEmpty {
+            Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
+        }
+    }
+}
 enum IconScrollTarget: Hashable {
     case noMatches
     case always

@@ -13,7 +13,7 @@ struct SettingsView: View {
     @Environment(\.luminareTitleBarHeight) private var titleBarHeight
     @Environment(\.luminareAnimation) private var animation
     @Default(.showSettingsInspector) private var prefersInspector
-    @Default(.hasPickedSection) private var hasPickedSection
+    @Default(.hasPickedSection) var hasPickedSection
     private var canInspect: Bool { model.state != .preparing && !model.needsAccess }
     private var showsInspector: Bool { tab == .sections && canInspect && prefersInspector }
     @State private var tab: SettingsTab
@@ -151,6 +151,15 @@ struct SettingsView: View {
     }
 
     private var sections: some View {
+        ScrollViewReader { proxy in
+            sectionList.onChange(of: model.sections.count) { old, count in
+                guard count > old, let id = model.sections.last?.id else { return }
+                withAnimation(animation) { proxy.scrollTo(id, anchor: .bottom) }
+            }
+        }
+    }
+
+    private var sectionList: some View {
         LuminareForm {
             ForEach(model.sections) { section in
                 let expanded = Binding(
@@ -165,6 +174,7 @@ struct SettingsView: View {
                     sectionHeader(section)
                 }
                 .modifier(SectionDropTarget(model: model, id: section.id))
+                .id(section.id)
             }
             if model.sections.isEmpty {
                 Button(settingsText("New Section"), action: addSection)
@@ -191,25 +201,6 @@ struct SettingsView: View {
 }
 
 private extension SettingsView {
-    @ViewBuilder
-    func placementHint(_ managed: [BarItem]) -> some View {
-        if model.paused {
-            Text(settingsText("Management Paused"))
-        } else if managed.isEmpty {
-            Text(settingsText("Open an app with a menu bar icon to get started."))
-        } else if managed.allSatisfy({ $0.sectionID == nil }),
-                  let target = model.sections.first(where: { $0.policy == .onDemand && !model.expanded($0) }) {
-            let hint = settingsText("Drag an icon to “%@” to hide it. Click our menu bar icon to search.")
-            Text(verbatim: String(format: hint, target.name))
-        } else if !hasPickedSection, managed.contains(where: {
-            $0.sectionID != nil && !model.isSearchOnly($0)
-        }) {
-            Text(String(localized: "Drag down from the menu bar icon to switch sections"))
-        } else if !model.sections.isEmpty {
-            Text(settingsText("Drag icons between sections. Drag within a section to arrange this view."))
-        }
-    }
-
     var icons: some View {
         let managed = model.arrangedItems().filter(\.manageable)
         let grouped = Dictionary(grouping: managed, by: \.sectionID)

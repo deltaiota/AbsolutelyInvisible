@@ -51,15 +51,6 @@ struct GeneralSettings: View {
                     }
                 }
             }
-            if trusted, #available(macOS 27.3, *) {
-                LuminareSection {
-                    Button(settingsText("Manage Live Activities…"), action: Self.openAccessibility)
-                        .buttonStyle(.luminare)
-                        .help(settingsText(
-                            "Open the app’s details and turn off Live Activities to hide its indicator."
-                        ))
-                }
-            }
             LoginItemSettings()
             LuminareSection(settingsText("Menu Bar Icon")) {
                 LuminarePicker(elements: StatusIcon.allCases, selection: $icon, columns: 3) { choice in
@@ -68,6 +59,7 @@ struct GeneralSettings: View {
                     Label(choice.title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .luminareContentSize(hasFixedHeight: true)
+                .luminareRoundingBehavior(top: true, bottom: true)
             }
             LuminareSection(settingsText("Search")) {
                 LuminareToggle(settingsText("Global Search Shortcut"), isOn: Binding(

@@ -67,8 +67,6 @@
         }
       }
     },
-    "Manage Live Activities…": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"管理实时活动…"}}}},
-    "Open the app’s details and turn off Live Activities to hide its indicator.": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"打开本应用的详情，关闭“实时活动”即可隐藏提示气泡。"}}}},
     "System & App Protection Override": {
       "localizations": {
         "zh-Hans": {

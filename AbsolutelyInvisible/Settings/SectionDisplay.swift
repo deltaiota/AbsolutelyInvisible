@@ -22,42 +22,44 @@ extension SettingsView {
                 }
             }
         )
-        LuminarePickerMenu(
-            settingsText("Display"),
-            selection: mode,
-            items: [.always, .onDemand, nil, .searchOnly]
-        ) { value in
-            Text(value.map(policyTitle) ?? settingsText("Smart"))
+        compactPicker(settingsText("Display"), selection: mode, items: [.always, .onDemand, nil, .searchOnly]) {
+            $0.map(policyTitle) ?? settingsText("Smart")
         }
         .luminareRoundingBehavior(top: true, bottom: !smart)
         if smart {
-            LuminarePicker(
-                elements: DisplayPolicy.conditions,
-                selection: policy,
-                columns: 2
-            ) { value in
-                Text(policyTitle(value))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, minHeight: 32)
-            }
+            compactPicker(
+                settingsText("Condition"), selection: policy,
+                items: DisplayPolicy.conditions, label: policyTitle
+            )
             .luminareRoundingBehavior(bottom: !timed)
-            .luminareContentSize(hasFixedHeight: true)
         }
         if section.policy == .foreground || section.policy == .running {
             TriggerApps(model: model, section: section)
         }
         if timed {
             let title = section.policy.conditional ? settingsText("Hide after leaving") : settingsText("Duration")
-            LuminarePickerMenu(
-                title,
-                selection: durationBinding(for: section),
-                items: durationChoices(for: section)
-            ) { duration in
-                Text(durationTitle(duration))
-            }
+            compactPicker(
+                title, selection: durationBinding(for: section),
+                items: durationChoices(for: section), label: durationTitle
+            )
             .luminareRoundingBehavior(bottom: true)
         }
+    }
+
+    private func compactPicker<Value: Hashable>(
+        _ title: String, selection: Binding<Value>, items: [Value], label: @escaping (Value) -> String
+    ) -> some View {
+        HStack {
+            Text(title)
+            Spacer(minLength: 4)
+            LuminareCompactPicker(selection: selection) {
+                ForEach(items, id: \.self) { value in Text(label(value)).tag(value) }
+            }
+            .luminareCompactPickerStyle(.menu)
+            .accessibilityLabel(title)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
     }
 
     private func policyBinding(for section: BarSection) -> Binding<DisplayPolicy> {
