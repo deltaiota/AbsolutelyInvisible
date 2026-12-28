@@ -5,25 +5,18 @@ import SwiftUI
 
 struct SearchView: View {
     @Bindable var session: SearchSession
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var appeared = false
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 20)
         VStack(spacing: 0) {
-            HStack(spacing: 11) {
-                Image(systemSymbol: .magnifyingglass)
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                TextField(
-                    String(localized: "Search menu bar apps", table: "Search"),
-                    text: $session.query,
-                    prompt: Text(String(localized: "Search apps or sections", table: "Search"))
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: 18))
-                .onSubmit { session.submit() }
-            }
+            LuminareSearchField(
+                String(localized: "Search menu bar apps", table: "Search"),
+                text: $session.query,
+                prompt: Text(String(localized: "Search apps or sections", table: "Search"))
+            )
+            .luminareSearchFieldStyle(.plain)
+            .font(.system(size: 18))
+            .onSubmit { session.submit() }
             .padding(.horizontal, 14)
             .frame(height: SearchPanel.headerHeight)
             .overlay(alignment: .bottom) { Divider().opacity(0.45) }
@@ -41,12 +34,10 @@ struct SearchView: View {
         }
         .padding(.horizontal, SearchPanel.inset)
         .padding(.bottom, SearchPanel.inset)
-        .blur(radius: appeared || reduceMotion ? 0 : 6)
-        .opacity(appeared || reduceMotion ? 1 : 0.35)
-        .onAppear {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { appeared = true }
-        }
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .glassEffect(.regular, in: shape)
+        .clipShape(shape)
+        .blur(radius: session.blurRadius)
+        .padding(SearchPanel.bleed)
         .onChange(of: session.model.items) { session.refresh() }
         .onChange(of: session.model.sections) { session.refresh() }
     }
@@ -62,6 +53,10 @@ struct SearchView: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .transaction(value: session.query) { transaction in
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
             .onChange(of: session.selectedID, initial: true) {
                 if let id = session.selectedID { proxy.scrollTo(id) }
             }
@@ -142,15 +137,9 @@ struct SearchView: View {
             }
             .padding(.horizontal, 11)
             .frame(height: SearchPanel.rowHeight)
-            .background {
-                if selected {
-                    MenuSelectionHighlight()
-                }
-            }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .animation(.easeOut(duration: 0.12), value: selected)
+        .buttonStyle(.luminareSelection(isSelected: selected, cornerRadius: 9))
         .focusable(false)
         .help([item.name, entry.section, item.id].compactMap { $0 }.joined(separator: " · "))
         .contextMenu {

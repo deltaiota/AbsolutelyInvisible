@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Observation
+import QuartzCore
 import SwiftUI
 
 @MainActor
@@ -107,6 +108,7 @@ final class SearchSession {
     private(set) var results: [SearchIndex.Entry]
     private(set) var selectedID: String?
     @ObservationIgnored private var lastPointer = NSEvent.mouseLocation
+    var blurRadius: CGFloat = 0
     var failure: String?
 
     func restore(query: String, item: BarItem, message: String) {
@@ -136,7 +138,7 @@ final class SearchSession {
     }
 
     func refresh() {
-        guard panel?.isVisible == true else { return }
+        guard panel?.isVisible == true, panel?.ignoresMouseEvents == false else { return }
         index.update(items: model.arrangedItems(), sections: model.sections, scores: scores)
         filter(refreshing: true)
     }
@@ -182,7 +184,7 @@ final class SearchSession {
               action == .open || (!model.paused && model.authorized && current.manageable),
               !model.isSearchOnly(current) || (action != .pin && !query.isEmpty) else { return }
         panel.orderOut(nil)
-        panel.controller?.activate(current, action: action, session: self, frame: panel.frame)
+        panel.controller?.activate(current, action: action, session: self, frame: panel.searchFrame)
     }
 }
 
@@ -200,6 +202,10 @@ final class SearchPanel: NSPanel {
     static let headerHeight: CGFloat = 56
     static let inset: CGFloat = 7
     private static let width: CGFloat = 480
+    private static let blurRadius: CGFloat = 5
+    // Keep the glass blur inside the backing surface without changing the visible anchor.
+    static let bleed = blurRadius * 3
+    fileprivate var searchFrame: NSRect { frame.insetBy(dx: Self.bleed, dy: Self.bleed) }
 
     init(controller: SearchController, index: SearchIndex) {
         self.controller = controller
@@ -212,7 +218,8 @@ final class SearchPanel: NSPanel {
         )
         backgroundColor = .clear
         isOpaque = false
-        hasShadow = true
+        hasShadow = false
+        animationBehavior = .none
         isFloatingPanel = true
         level = .popUpMenu
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
@@ -245,19 +252,41 @@ final class SearchPanel: NSPanel {
         session = state
         configure(state)
         fit(count: state.results.count)
+        let animated = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if animated {
+            alphaValue = 0
+            state.blurRadius = Self.blurRadius
+        }
         let host = NSHostingView(rootView: SearchView(session: state))
         host.sizingOptions = []
         contentView = host
         makeKeyAndOrderFront(nil)
         host.layoutSubtreeIfNeeded()
         makeFirstResponder(host.firstTextField)
+        if animated { transition(state, showing: true) }
+    }
+
+    private func transition(_ state: SearchSession, showing: Bool) {
+        let duration = showing ? 0.16 : 0.12
+        withAnimation(showing ? .easeOut(duration: duration) : .easeIn(duration: duration)) {
+            state.blurRadius = showing ? 0 : Self.blurRadius
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: showing ? .easeInEaseOut : .easeOut)
+            animator().alphaValue = showing ? 1 : 0
+        } completionHandler: { [self] in
+            if !showing { finishDismissal() }
+        }
     }
 
     func fit(count: Int) {
         let rows = CGFloat(min(capacity, max(1, count)))
         let height = Self.headerHeight + rows * Self.rowHeight + Self.inset + (session?.failure == nil ? 0 : 24)
         let rect = NSRect(x: left, y: top - height, width: Self.width, height: height)
-        if frame != rect { setFrame(rect, display: true) }
+        if searchFrame != rect {
+            setFrame(rect.insetBy(dx: -Self.bleed, dy: -Self.bleed), display: true)
+        }
     }
 
     override func resignKey() {
@@ -268,11 +297,21 @@ final class SearchPanel: NSPanel {
     override func orderOut(_ sender: Any?) {
         guard let session else { super.orderOut(sender); return }
         self.session = nil
-        super.orderOut(sender)
-        contentView = nil
-        index.releaseResults()
         controller?.panel = nil
+        index.releaseResults()
         session.model.endInspecting()
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, isVisible else {
+            finishDismissal()
+            return
+        }
+        ignoresMouseEvents = true
+        if isKeyWindow { resignKey() }
+        transition(session, showing: false)
+    }
+
+    private func finishDismissal() {
+        super.orderOut(nil)
+        contentView = nil
     }
 
     private func handleReturn(_ event: NSEvent, modifiers: NSEvent.ModifierFlags, session: SearchSession) {
