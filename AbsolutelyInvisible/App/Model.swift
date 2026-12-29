@@ -18,7 +18,7 @@ final class Model {
     var interactionNeedsAccessibility = false
     var folderMismatch = false
     @ObservationIgnored let expansion = ExpansionMonitor()
-    var suspended: Set<String> { snapshot.released.subtracting(resuming) }
+    var suspended: Set<String> { snapshot.suspendedIcons(resuming: resuming) }
     private var resuming: Set<String> = []
     var shortcutEnabled = Defaults[.globalSearch] {
         didSet {
@@ -195,7 +195,7 @@ final class Model {
     }
 
     private func resume(_ ids: [String]) {
-        resuming.formUnion(snapshot.released.intersection(ids))
+        resuming.formUnion(snapshot.releasedSwitches(for: ids))
     }
 
     func excludedUsageIDs() -> Set<String> { layout.searchOnlyIDs(items) }
@@ -270,9 +270,7 @@ extension Model {
         }
         applications = running
         if inspectorCount > 0, AXIsProcessTrusted() {
-            access.discover(running.filter {
-                snapshot.states[$0.key] != false && !snapshot.registeredIcons.contains($0.key)
-            })
+            access.discover(running.filter { snapshot.needsDiscovery($0.key) })
         }
     }
 
@@ -281,12 +279,11 @@ extension Model {
         if authorized { inactiveIcons.update(snapshot, observed: access.cachedIDs, running: applications.keys) }
         var updated: [BarItem] = []
         for (id, app) in applications {
-            let managed = snapshot.owned.contains(id) || snapshot.states[id] == true
-            guard managed || (snapshot.states[id] == nil && access.cachedIDs.contains(id)) else { continue }
+            guard let icon = snapshot.visibility(for: id, observed: access.cachedIDs.contains(id)) else { continue }
             let name = app.localizedName ?? id
             updated.append(BarItem(
                 id: id, name: name, processIdentifier: app.processIdentifier,
-                manageable: managed, visible: snapshot.states[id] ?? true,
+                manageable: icon.manageable, visible: icon.visible,
                 sectionID: layout.section(for: id, name: name)
             ))
         }
@@ -326,6 +323,7 @@ extension Model {
     }
 
     private func accept(_ result: Snapshot) {
+        if !resuming.isEmpty, snapshot.registry.switchByIcon != result.registry.switchByIcon { resuming.removeAll() }
         snapshot = result
         resuming.formIntersection(result.released)
         state = .ready
@@ -366,8 +364,12 @@ extension Model {
         guard !management.restores else { return }
         if management == .resuming { refreshConditions() }
         let off = presentation.hidden(items, sections: sections, revealing: revealing, suspended: suspended)
-        let changes = snapshot.changesToApply(off: off, resuming: resuming)
-        if !changes.isEmpty { try await accept(engine.apply(changes, resuming: resuming)) }
+        let changes = snapshot.changesToApply(items: items, off: off, resuming: resuming)
+        if !changes.isEmpty {
+            let registry = snapshot.registry
+            try await accept(engine.apply(changes, resuming: resuming, registry: registry))
+            if registry.switchByIcon != snapshot.registry.switchByIcon { pending = true }
+        }
         if management == .resuming, !needsRead {
             management = .active
             Defaults[.managementPaused] = false

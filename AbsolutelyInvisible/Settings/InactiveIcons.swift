@@ -26,14 +26,16 @@ final class InactiveIcons {
     func update(_ snapshot: Snapshot, observed: Set<String>, running: some Collection<String>) {
         var ids = known ?? []
         // A registration can outlive the process. Only a new live sighting may undo a removal.
-        for id in running where snapshot.registeredIcons.contains(id) || observed.contains(id) {
-            if !ids.contains(id) { ids.insert(id) }
+        for id in running where !ids.contains(id) {
+            if snapshot.isRegistered(id) || (observed.contains(id) && !snapshot.isSwitchOnly(id)) { ids.insert(id) }
         }
         if ids != known {
             known = ids
             Defaults[.knownIcons] = ids
         }
-        let inactive = ids.subtracting(running)
+        var inactive = ids.subtracting(running)
+        // Older versions could remember the host as well as its helper.
+        for id in inactive where snapshot.isSwitchOnly(id) { inactive.remove(id) }
         if inactive != candidates {
             installed = installed.filter { inactive.contains($0.key) }
             candidates = inactive

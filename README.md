@@ -29,6 +29,7 @@ Click the double chevron to search, drag down to choose a section, or right-clic
 ## What It Can Do
 
 - **Organize icons.** In **Settings → Sections**, drag icons between sections. Dragging within a section changes the order in the inspector, not in the menu bar.
+- **Shared menu bar switches.** When macOS controls several icons with one switch, they hide together only when all running members should be hidden. Revealing one shows the group.
 - **Organize apps without opening them.** Drag a dimmed icon out of Settings or choose **Remove from List** to hide it until the app runs again. Its placement is preserved. Use the undo button to bring it back.
 - **Show a section on demand.** Drag down from the double chevron to expand or collapse a section. In **General**, you can choose to show only the selected section. Select it again to return to your usual layout.
 - **Show icons automatically.** Choose **Smart** to show icons briefly when they appear, while an app is running or in front, or when an external display is connected. Set a delay to keep icons visible during brief app switches.

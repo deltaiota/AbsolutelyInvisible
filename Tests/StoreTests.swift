@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 
 extension StoreTests {
-    func testOnlyDirectMenuItemRegistrationsSurviveManagedHiding() throws {
+    func testRegistrationsFollowTheIconAndSurviveManagedHiding() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         func bundle(_ id: String) -> [String: [String: String]] { ["bundle": ["_0": id]] }
@@ -16,9 +16,14 @@ extension StoreTests {
         let data = try PropertyListSerialization.data(fromPropertyList: entries, format: .binary, options: 0)
         try preferences.replace(preferences.read(), with: data)
         let store = try makeStore(directory: directory, preferences: preferences)
-        XCTAssertEqual(try store.snapshot(recover: false).registeredIcons, ["chat"])
-        XCTAssertEqual(try store.apply(["chat": false]).registeredIcons, ["chat"])
-        XCTAssertEqual(try store.snapshot(recover: false).registeredIcons, ["chat"])
+        let initial = try store.snapshot(recover: false)
+        XCTAssertTrue(initial.isRegistered("chat"))
+        XCTAssertTrue(initial.isRegistered("helper"))
+        XCTAssertFalse(initial.isRegistered("other"))
+        XCTAssertFalse(initial.isRegistered("disabled"))
+        XCTAssertFalse(initial.isRegistered("switch"))
+        XCTAssertTrue(try store.apply(["chat": false]).isRegistered("chat"))
+        XCTAssertTrue(try store.snapshot(recover: false).isRegistered("chat"))
     }
 
     func testSignedReplacementLocationSurvivesInterruptedWriteAndRestores() throws {
@@ -39,7 +44,7 @@ extension StoreTests {
         XCTAssertEqual(try locations(), [old] as NSArray)
         try store.restore()
         try store.apply(["tool": false], installed: { $0 == "tool" })
-        XCTAssertTrue(try store.apply(["tool": true]).registeredIcons.isEmpty)
+        XCTAssertFalse(try store.apply(["tool": true]).isRegistered("tool"))
         XCTAssertEqual(try locations(), [old, owner] as NSArray)
         XCTAssertEqual(try store.snapshot(recover: false).states["tool"], true)
         try store.apply(["tool": false])

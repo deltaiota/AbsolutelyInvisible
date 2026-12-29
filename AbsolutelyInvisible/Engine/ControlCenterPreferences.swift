@@ -3,10 +3,31 @@ import Darwin
 import Foundation
 
 extension SwitchStore.Parsed {
-    func hasMenuItem(for id: String) -> Bool {
-        guard let index = positions[id], let entry = contents[index] as? [String: Any],
-              let locations = entry["menuItemLocations"] as? [[String: Any]] else { return false }
-        return locations.contains { ($0["bundle"] as? [String: String])?["_0"] == id }
+    // The outer bundle owns the switch; a nested app may own the actual menu item.
+    func iconRegistry() -> IconRegistry {
+        var registry = IconRegistry()
+        var ambiguous = Set<String>()
+        for (owner, index) in positions where !SwitchStore.isApple(owner) {
+            let entry = contents[index] as? [String: Any]
+            let locations = entry?["menuItemLocations"] as? [[String: Any]] ?? []
+            var hasBundle = false
+            for location in locations {
+                guard let id = (location["bundle"] as? [String: String])?["_0"], !id.isEmpty else { continue }
+                hasBundle = true
+                // An independent switch takes precedence. Never guess between two indirect owners.
+                guard id == owner || (positions[id] == nil && !SwitchStore.isApple(id)) else { continue }
+                if let previous = registry.switchByIcon[id], previous != owner { ambiguous.insert(id) }
+                registry.switchByIcon[id] = owner
+                registry.registered.insert(id)
+            }
+            // A legacy or ad-hoc switch still works, but isn't evidence of an installed icon.
+            if !hasBundle { registry.switchByIcon[owner] = owner }
+        }
+        for id in ambiguous {
+            registry.switchByIcon[id] = nil
+            registry.registered.remove(id)
+        }
+        return registry
     }
 
     // Control Center may still associate a signed installation solely with an ad-hoc debug executable.

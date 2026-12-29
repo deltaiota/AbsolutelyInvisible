@@ -109,7 +109,7 @@ final class SwitchStore: @unchecked Sendable {
     }
 
     @discardableResult
-    func apply(_ changes: [String: Bool], resuming: Set<String> = [],
+    func apply(_ changes: [String: Bool], resuming: Set<String> = [], expectedOwners: [String: String]? = nil,
                installed: (String) -> Bool = { _ in false }) throws -> Snapshot {
         guard !changes.keys.contains(where: Self.isApple) else { throw StoreError.forbiddenIdentifier }
 
@@ -118,6 +118,12 @@ final class SwitchStore: @unchecked Sendable {
         let storedJournal = try loadJournal()
         var journal = storedJournal
         try reconcile(&journal, against: parsed.values)
+        let registry = parsed.iconRegistry()
+        // An update may move a helper between switches while a batch is queued. Replan before writing.
+        if let expectedOwners, expectedOwners != registry.switchByIcon {
+            if journal != storedJournal { try persist(journal) }
+            return state(parsed: parsed, journal: journal, registry: registry)
+        }
         // Reconciliation can discover external edits after the caller planned this batch.
         journal.released.removeAll { resuming.contains($0) && changes[$0] != nil && parsed.values[$0] != nil }
         let protected = Set(journal.released)
@@ -143,7 +149,7 @@ final class SwitchStore: @unchecked Sendable {
 
         guard !pending.isEmpty else {
             if journal != storedJournal { try persist(journal) }
-            return state(parsed: parsed, journal: journal)
+            return state(parsed: parsed, journal: journal, registry: registry)
         }
 
         let finalOverrides = overrides.values.sorted { $0.bundleID < $1.bundleID }
@@ -155,7 +161,7 @@ final class SwitchStore: @unchecked Sendable {
         try replaceValue(originalData, replacement)
         journal = Journal(overrides: finalOverrides, pending: journal.pending, released: journal.released)
         try persist(journal)
-        return state(parsed: parsed, journal: journal)
+        return state(parsed: parsed, journal: journal, registry: registry)
     }
 
     func restore() throws {
@@ -176,7 +182,7 @@ final class SwitchStore: @unchecked Sendable {
         if recover {
             try restorePresent(originalData, parsed: &parsed, previous: storedJournal, journal: &journal)
         } else if journal != storedJournal { try persist(journal) }
-        return state(parsed: parsed, journal: journal)
+        return state(parsed: parsed, journal: journal, registry: parsed.iconRegistry())
     }
 
     private func restorePass() throws {
@@ -298,16 +304,12 @@ extension SwitchStore {
         parsed.values[bundleID] = value
     }
 
-    private func state(parsed: Parsed, journal: Journal) -> Snapshot {
+    private func state(parsed: Parsed, journal: Journal, registry: IconRegistry) -> Snapshot {
         let states = parsed.values.filter { !Self.isApple($0.key) }
-        let owned = journal.owned
-        var registered = Set<String>()
-        for (id, allowed) in states where allowed || owned.contains(id) {
-            if parsed.hasMenuItem(for: id) { registered.insert(id) }
-        }
+        var registry = registry
         // Locations attached for a signed replacement are ours, not evidence from macOS.
-        for item in journal.overrides where item.addedLocation == true { registered.remove(item.bundleID) }
-        return Snapshot(states: states, owned: owned, released: Set(journal.released), registeredIcons: registered)
+        for item in journal.overrides where item.addedLocation == true { registry.registered.remove(item.bundleID) }
+        return Snapshot(states: states, owned: journal.owned, released: Set(journal.released), registry: registry)
     }
 
     private func validate(_ journal: Journal) throws {
@@ -389,7 +391,7 @@ extension SwitchStore {
         return descriptor
     }
 
-    private static func isApple(_ bundleID: String) -> Bool {
+    static func isApple(_ bundleID: String) -> Bool {
         let normalized = bundleID.lowercased()
         return normalized == "com.apple" || normalized.hasPrefix("com.apple.")
     }
