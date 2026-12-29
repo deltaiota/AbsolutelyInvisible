@@ -35,6 +35,7 @@ struct GeneralSettings: View {
     let model: Model
     @State private var trusted = AXIsProcessTrusted()
     @Default(.statusIcon) private var icon
+    @Default(.exclusiveSection) private var exclusiveSection
     var body: some View {
         LuminareForm {
             LuminareSection(settingsText("Permissions")) {
@@ -59,6 +60,8 @@ struct GeneralSettings: View {
                     Label(choice.title, systemImage: symbol).frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .luminareContentSize(hasFixedHeight: true)
+                LuminareToggle(settingsText("Show only the selected section when dragging"), isOn: $exclusiveSection)
+                    .onChange(of: exclusiveSection) { _, _ in model.dismissExpansions() }
             }
             LuminareSection(settingsText("Search")) {
                 LuminareToggle(settingsText("Global Search Shortcut"), isOn: Binding(

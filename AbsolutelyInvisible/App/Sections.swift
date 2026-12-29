@@ -114,6 +114,14 @@ struct BarSection: Identifiable, Codable, Equatable {
 struct InstalledIcon: Equatable, Sendable {
     let name: String
     let url: URL
+
+    // A versioned helper in its parent’s support folder is not a second installed app.
+    static func isBundledService(_ id: String, at url: URL) -> Bool {
+        let parts = url.pathComponents
+        guard let index = parts.lastIndex(of: "Application Support"), index + 2 < parts.count else { return false }
+        let owner = parts[index + 1]
+        return owner.contains(".") && id.hasPrefix(owner + ".")
+    }
 }
 
 struct MenuGroup {

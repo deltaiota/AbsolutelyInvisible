@@ -10,6 +10,56 @@ final class PresentationTests: XCTestCase {
         BarItem(id: id, name: id, processIdentifier: pid, manageable: true, visible: true, sectionID: group.id)
     }
 
+    func testExclusiveSelectionMasksOtherSectionsUntilFinished() {
+        var state = Presentation()
+        let pinned = BarSection(name: "Pinned", policy: .always)
+        let search = BarSection(name: "Search", policy: .searchOnly)
+        let sections = [group, pinned, search]
+        func icon(_ id: String, _ section: BarSection?, manageable: Bool = true) -> BarItem {
+            BarItem(
+                id: id, name: id, processIdentifier: 4, manageable: manageable, visible: true, sectionID: section?.id
+            )
+        }
+        let other = [icon("loose", nil), icon("pinned", pinned), icon("search", search),
+                     icon("system", nil, manageable: false), icon("external", nil)]
+        let all = items + other
+        func hidden(_ revealing: String? = nil) -> Set<String> {
+            state.hidden(all, sections: sections, revealing: revealing, suspended: ["external"])
+        }
+        state.observe(items: other, sections: sections)
+        state.observe(items: all, sections: sections)
+        state.selectExclusively(pinned)
+        XCTAssertTrue(state.isTemporaryExpansion(pinned))
+        XCTAssertEqual(hidden(), ["loose", "first", "second", "search"])
+        XCTAssertEqual(hidden("search"), ["loose", "first", "second"])
+        state.selectExclusively(group)
+        state.selectExclusively(search)
+        XCTAssertFalse(state.expanded(pinned))
+        XCTAssertEqual(hidden(), ["loose", "pinned", "search"])
+        state.finish(group)
+        XCTAssertEqual(hidden(), ["search"])
+        state.selectExclusively(group)
+        state.selectExclusively(group)
+        XCTAssertEqual(hidden(), ["search"])
+    }
+
+    func testExclusiveSelectionEndsWhenLastMemberLeavesOrModeChanges() {
+        var state = Presentation()
+        let other = BarSection(name: "Other", policy: .always)
+        state.selectExclusively(group)
+        state.observe(items: [], sections: [group, other])
+        XCTAssertTrue(state.expanded(other))
+        state.selectExclusively(group)
+        state.endExpansions()
+        XCTAssertFalse(state.expanded(group))
+        XCTAssertTrue(state.expanded(other))
+        state.selectExclusively(group)
+        state.changed(group, members: items)
+        XCTAssertTrue(state.expanded(other))
+    }
+}
+
+extension PresentationTests {
     func testTriggerChangesWithoutClosingSection() {
         var rule = group
         rule.policy = .foreground

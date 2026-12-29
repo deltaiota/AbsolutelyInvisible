@@ -31,6 +31,7 @@ struct SettingsView: View {
     @State private var nameDraft = ""
     @FocusState private var focusedName: UUID?
     @State private var renameFrame = CGRect.zero
+    @State private var sectionScroll = ScrollPosition()
 
     @State private var drag = StripDrag()
     @State private var iconViewport: CGRect = .zero
@@ -80,9 +81,11 @@ struct SettingsView: View {
                         LuminareSearchField(settingsText("Find an icon…"), text: $query)
                             .frame(width: 210)
                         LuminareToolbarButtonGroup {
-                            headerButton(.arrowUturnBackward, settingsText("Undo Move")) { model.undoMove() }
-                                .keyboardShortcut("z", modifiers: .command)
-                                .disabled(!model.canUndoMove)
+                            headerButton(.arrowUturnBackward, model.undo?.undoTitle ?? settingsText("Undo Move")) {
+                                model.undoMove()
+                            }
+                            .keyboardShortcut("z", modifiers: .command)
+                            .disabled(model.undo == nil)
                             headerButton(.arrowClockwise, settingsText("Refresh")) {
                                 model.inactiveIcons.refresh()
                                 model.refresh()
@@ -97,14 +100,6 @@ struct SettingsView: View {
         }
         .animation(animation, value: showsInspector)
         .environment(drag)
-        .overlay {
-            if let active = drag.active {
-                StripIcon(icon: model.icon(for: active.item))
-                    .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
-                    .position(active.point)
-                    .allowsHitTesting(false)
-            }
-        }
         .coordinateSpace(name: "board")
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named("board")).onEnded { event in
             if let editingName, !renameFrame.contains(event.location) { finishRenaming(editingName) }
@@ -152,15 +147,6 @@ struct SettingsView: View {
     }
 
     private var sections: some View {
-        ScrollViewReader { proxy in
-            sectionList.onChange(of: model.sections.count) { old, count in
-                guard count > old, let id = model.sections.last?.id else { return }
-                withAnimation(animation) { proxy.scrollTo(id, anchor: .bottom) }
-            }
-        }
-    }
-
-    private var sectionList: some View {
         LuminareForm {
             ForEach(model.sections) { section in
                 let expanded = Binding(
@@ -181,6 +167,7 @@ struct SettingsView: View {
                 Button(settingsText("New Section"), action: addSection)
             }
         }
+        .scrollPosition($sectionScroll)
         .animation(animation, value: model.sections.map(\.id))
     }
 
@@ -278,10 +265,7 @@ private extension SettingsView {
             emptyLabel: items.isEmpty ? label : nil
         )
         if items.isEmpty {
-            // Move the inset inside the surface while dragging, without shifting subsequent targets.
-            LuminareSection { strip }
-                .padding(.vertical, drag.active == nil ? StripMetrics.inset : 0)
-                .id(target)
+            LuminareSection { strip }.id(target)
         } else {
             LuminareSection { strip } header: {
                 label.fontWeight(.medium).lineLimit(1)
@@ -294,10 +278,10 @@ private extension SettingsView {
         HStack(spacing: 8) {
             SectionIconPicker(section: section, model: model)
             if editingName == section.id {
-                LuminareTextField(settingsText("Section Name"), text: Binding(
-                    get: { nameDraft }, set: { nameDraft = $0 ?? "" }
-                ))
+                TextField(settingsText("Section Name"), text: $nameDraft)
+                    .textFieldStyle(.plain)
                     .fontWeight(.medium)
+                    .lineLimit(1)
                     .focused($focusedName, equals: section.id)
                     .onSubmit { focusedName = nil }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("board")) } action: { renameFrame = $0 }
@@ -336,8 +320,14 @@ private extension SettingsView {
 private extension SettingsView {
     func addSection() {
         let section = BarSection(name: settingsText("New Section"))
-        model.save(section)
-        beginRenaming(section)
+        withAnimation(animation, completionCriteria: .removed) {
+            model.save(section)
+            beginRenaming(section)
+        } completion: {
+            // The form enables scrolling only after the first overflowing row has been measured.
+            guard editingName == section.id else { return }
+            withAnimation(animation) { sectionScroll.scrollTo(edge: .bottom) }
+        }
     }
 
     private func beginRenaming(_ section: BarSection) {
@@ -362,8 +352,7 @@ private extension SettingsView {
     }
 
     private func autoScroll(_ point: CGPoint?, with proxy: ScrollViewProxy) {
-        guard let point, drag.active != nil, iconViewport.width > 0,
-              (iconViewport.minX ... iconViewport.maxX).contains(point.x) else { return }
+        guard let point, drag.active != nil, iconViewport.contains(point) else { return }
         let direction: Int
         let anchor: UnitPoint
         if point.y < iconViewport.minY + 44 {

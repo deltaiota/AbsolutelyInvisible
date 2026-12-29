@@ -8,6 +8,22 @@ extension Model {
         sections.contains { $0.id == item.sectionID && $0.policy == .searchOnly }
     }
 
+    func finishExpansion(_ item: BarItem) {
+        guard let section = sections.first(where: { $0.id == item.sectionID }),
+              presentation.isTemporaryExpansion(section), items.contains(item) else { return }
+        presentation.finish(section)
+        updateExpansions()
+        reconcile()
+    }
+
+    func updateExpansions() {
+        let groups = sections.filter { presentation.isTemporaryExpansion($0) }
+        guard !groups.isEmpty else { expansion.stop(); return }
+        expansion.update(items.filter { item in
+            item.manageable && groups.contains { $0.id == item.sectionID }
+        })
+    }
+
     func refreshConditions() {
         displaysChanged()
         foregroundChanged()

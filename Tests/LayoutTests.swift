@@ -141,6 +141,17 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(layout.menuGroups(items).flatMap(\.items).map(\.id), ["pinned"])
     }
 
+    func testVersionedServiceIsNotASecondOfflineApp() {
+        let root = URL(fileURLWithPath: "/Library/Application Support/com.example.editor")
+        let service = root.appendingPathComponent("Server/Versions/42/Editor Server.app")
+        XCTAssertTrue(InstalledIcon.isBundledService("com.example.editor.server", at: service))
+        let main = root.appendingPathComponent("Editor.app")
+        let standalone = URL(fileURLWithPath: "/Applications/Server.app")
+        XCTAssertFalse(InstalledIcon.isBundledService("com.example.editor", at: main))
+        XCTAssertFalse(InstalledIcon.isBundledService("com.example.editorial.server", at: service))
+        XCTAssertFalse(InstalledIcon.isBundledService("com.example.editor.server", at: standalone))
+    }
+
     func testInactivePlacementSurvivesRemovalAndRelaunch() throws {
         var layout = Layout()
         let target = layout.sections[1].id

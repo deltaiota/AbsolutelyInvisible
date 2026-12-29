@@ -7,6 +7,7 @@ struct Presentation {
     private var appeared: Set<String> = []
     private var deadlines: [String: ContinuousClock.Instant] = [:]
     private var overrides: [UUID: Bool] = [:]
+    private var exclusive: UUID?
 
     private var matching: Set<UUID> = []
     private var foregroundID: String?
@@ -65,9 +66,15 @@ struct Presentation {
     }
 
     func expanded(_ section: BarSection) -> Bool {
+        if let exclusive { return section.id == exclusive }
         let automatic = section.policy == .always || (section.policy.conditional &&
             (matching.contains(section.id) || grace[section.id] != nil))
         return section.policy != .searchOnly && (overrides[section.id] ?? automatic)
+    }
+
+    mutating func selectExclusively(_ section: BarSection) {
+        guard section.policy != .searchOnly else { return }
+        exclusive = exclusive == section.id ? nil : section.id
     }
 
     mutating func toggle(_ section: BarSection, members: [BarItem]) {
@@ -82,14 +89,17 @@ struct Presentation {
     }
 
     func isTemporaryExpansion(_ section: BarSection) -> Bool {
-        section.policy != .always && section.policy != .searchOnly && overrides[section.id] == true
+        if let exclusive { return exclusive == section.id }
+        return section.policy != .always && section.policy != .searchOnly && overrides[section.id] == true
     }
 
     mutating func finish(_ section: BarSection) {
+        if exclusive == section.id { exclusive = nil; return }
         if isTemporaryExpansion(section) { overrides[section.id] = nil }
     }
 
     mutating func endExpansions() {
+        exclusive = nil
         overrides = overrides.filter { !$0.value }
     }
 
@@ -99,6 +109,7 @@ struct Presentation {
     }
 
     mutating func changed(_ section: BarSection, members: [BarItem]) {
+        if exclusive == section.id { exclusive = nil }
         matching.remove(section.id)
         grace[section.id] = nil
         overrides[section.id] = nil
@@ -110,6 +121,9 @@ struct Presentation {
         sections: [BarSection],
         now: ContinuousClock.Instant = .now
     ) {
+        if let exclusive, !items.contains(where: { $0.manageable && $0.sectionID == exclusive }) {
+            self.exclusive = nil
+        }
         let live = Dictionary(uniqueKeysWithValues: items.lazy.map { ($0.id, $0.processIdentifier) })
         defer { applications = live }
         guard let previous = applications else { return }
@@ -146,6 +160,14 @@ struct Presentation {
         revealing: String?,
         suspended: Set<String>
     ) -> Set<String> {
+        // Apply exclusivity before automatic appearances, including ungrouped and pinned icons.
+        if let exclusive {
+            return Set(items.compactMap { item in
+                guard item.manageable, item.sectionID != exclusive, item.id != revealing,
+                      !suspended.contains(item.id) else { return nil }
+                return item.id
+            })
+        }
         let collapsed = Dictionary(uniqueKeysWithValues: sections.lazy.filter { !expanded($0) }.map { (
             $0.id,
             $0.policy

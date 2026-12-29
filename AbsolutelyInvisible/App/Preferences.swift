@@ -4,6 +4,7 @@ import Foundation
 extension Defaults.Keys {
     static let statusIcon = Key<StatusIcon>("statusIcon", default: .standard)
     static let hasPickedSection = Key<Bool>("hasPickedSection", default: false)
+    static let exclusiveSection = Key<Bool>("exclusiveSection", default: false)
     static let managementPaused = Key<Bool>("managementPaused", default: false)
     static let globalSearch = Key<Bool>("globalSearch", default: false)
     static let showSettingsInspector = Key<Bool>("showSettingsInspector", default: true)

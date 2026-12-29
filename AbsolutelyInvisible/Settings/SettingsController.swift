@@ -6,6 +6,7 @@ final class SettingsController {
     static let shared = SettingsController()
     static let showPermissions = Notification.Name("AbsolutelyInvisible.showPermissions")
     private var controller: LuminareWindowController?
+    var windowFrame: CGRect? { controller?.window?.frame }
 
     private init() {}
 

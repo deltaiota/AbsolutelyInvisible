@@ -2,6 +2,18 @@ import AppKit
 import Defaults
 import Observation
 
+enum IconEdit {
+    case move(Layout, String)
+    case removal(String)
+
+    var undoTitle: String {
+        switch self {
+        case .move: settingsText("Undo Move")
+        case .removal: settingsText("Undo Removal")
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class InactiveIcons {
@@ -31,12 +43,20 @@ final class InactiveIcons {
         }
     }
 
-    func remove(_ id: String) {
-        guard installed.removeValue(forKey: id) != nil else { return }
+    func remove(_ id: String) -> Bool {
+        guard installed.removeValue(forKey: id) != nil else { return false }
         images[id] = nil
         candidates.remove(id)
         known?.remove(id)
         Defaults[.knownIcons] = known
+        return true
+    }
+
+    func restore(_ id: String) {
+        guard known?.insert(id).inserted == true else { return }
+        Defaults[.knownIcons] = known
+        candidates.insert(id)
+        refresh()
     }
 
     func image(for id: String) -> NSImage? {
@@ -68,6 +88,7 @@ final class InactiveIcons {
             if Task.isCancelled { break }
             guard let url = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: id).first(where: {
                 !$0.pathComponents.contains(".Trash") && !$0.pathComponents.contains(".Trashes") &&
+                    !InstalledIcon.isBundledService(id, at: $0) &&
                     FileManager.default.fileExists(atPath: $0.path) && Bundle(url: $0)?.bundleIdentifier == id
             }) else { continue }
             let name = FileManager.default.displayName(atPath: url.path)

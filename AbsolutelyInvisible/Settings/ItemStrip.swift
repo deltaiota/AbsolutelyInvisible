@@ -48,27 +48,56 @@ final class StripDrag {
     private(set) var active: Active?
     @ObservationIgnored var frames: [UUID?: CGRect] = [:]
     @ObservationIgnored private var cancelled = false
+    @ObservationIgnored private var preview: NSPanel?
 
-    func update(_ item: BarItem, at point: CGPoint) {
+    private func outsideWindow(_ location: CGPoint) -> Bool {
+        SettingsController.shared.windowFrame?.contains(location) == false
+    }
+
+    func update(_ item: BarItem, at point: CGPoint, model: Model) {
         guard !cancelled else { return }
         active = Active(item: item, point: point)
+        // The settings window clips SwiftUI overlays at its edge. Follow the drag across screens.
+        let location = NSEvent.mouseLocation
+        if preview == nil {
+            let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 32, height: 32),
+                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = true
+            panel.ignoresMouseEvents = true
+            panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)))
+            panel.animationBehavior = .none
+            panel.contentView = NSHostingView(rootView: StripIcon(icon: model.icon(for: item)))
+            preview = panel
+        }
+        guard let preview else { return }
+        preview.alphaValue = item.isInactive ? (outsideWindow(location) ? 0.2 : 0.6) : 1
+        preview.setFrameOrigin(CGPoint(x: location.x - 16, y: location.y - 16))
+        if !preview.isVisible { preview.orderFrontRegardless() }
     }
 
     func cancel() {
         guard active != nil else { return }
+        reset()
         cancelled = true
-        active = nil
     }
 
     func reset() {
+        preview?.orderOut(nil)
+        preview = nil
         active = nil
         cancelled = false
     }
 
     func finish(_ id: String, at point: CGPoint, model: Model) {
         defer { reset() }
-        guard active?.item.id == id,
-              let target = frames.first(where: { $0.value.contains(point) }) else { return }
+        guard let active, active.item.id == id else { return }
+        if outsideWindow(NSEvent.mouseLocation) {
+            if active.item.isInactive { model.removeInactiveIcon(id) }
+            return
+        }
+        guard let target = frames.first(where: { $0.value.contains(point) }) else { return }
         let items = model.placementItems().filter { $0.manageable && $0.sectionID == target.key }
         let index = StripMetrics.index(at: point, in: target.value, count: items.count)
         model.move(id, to: target.key, before: items.dropFirst(index).first?.id)
@@ -103,6 +132,7 @@ struct ItemStrip: View {
     var acceptsDrops = true
 
     @Environment(StripDrag.self) private var drag
+    @Environment(\.luminareCornerRadii) private var radii
     @State private var frame: CGRect = .zero
     @GestureState private var dragging = false
     @State private var placementID: String?
@@ -126,7 +156,7 @@ struct ItemStrip: View {
                         .highPriorityGesture(
                             DragGesture(minimumDistance: 4, coordinateSpace: .named("board"))
                                 .updating($dragging) { _, active, _ in active = true }
-                                .onChanged { drag.update(item, at: $0.location) }
+                                .onChanged { drag.update(item, at: $0.location, model: model) }
                                 .onEnded { drag.finish(item.id, at: $0.location, model: model) }
                         )
                 } else {
@@ -158,20 +188,22 @@ struct ItemStrip: View {
                     )
             }
         }
-        .padding(.horizontal, StripMetrics.inset)
-        .padding(.vertical, emptyLabel != nil && drag.active == nil ? 0 : StripMetrics.inset)
+        .padding(StripMetrics.inset)
         .onChange(of: dragging) { _, current in
             if !current { drag.reset() }
         }
-        .background(target ? Color.accentColor.opacity(0.12) : .clear)
-        .overlay {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(Color.accentColor, lineWidth: target ? 1.5 : 0)
-                .allowsHitTesting(false)
-        }
+        .background { if target { dropHighlight } }
         .contentShape(Rectangle())
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("board")) } action: { frame = $0 }
         .preference(key: StripFrames.self, value: acceptsDrops ? [sectionID: frame] : [:])
+    }
+
+    private var dropHighlight: some View {
+        // Account for Luminare’s four-point row inset and one-point section border.
+        let shape = UnevenRoundedRectangle(cornerRadii: radii).inset(by: 5)
+        return shape.fill(Color.accentColor.opacity(0.12))
+            .overlay { shape.strokeBorder(Color.accentColor, lineWidth: 1.5) }
+            .padding(-5)
     }
 
     private func reason(_ item: BarItem) -> String {
@@ -256,7 +288,7 @@ struct ItemStrip: View {
         if item.isInactive {
             Button(settingsText("Remove from List")) {
                 placementID = nil
-                model.inactiveIcons.remove(item.id)
+                model.removeInactiveIcon(item.id)
             }
         }
         if !model.usesRules(item) {

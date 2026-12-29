@@ -30,8 +30,7 @@ final class Model {
     var sections: [BarSection] { layout.sections }
     var presentation = Presentation()
     @ObservationIgnored var usage = MenuUsage.load()
-    private var undo: (layout: Layout, id: String)?
-    var canUndoMove: Bool { undo != nil }
+    private(set) var undo: IconEdit?
     private let engine = Visibility()
     @ObservationIgnored private let presence = MenuPresenceMonitor()
     let access = MenuAccess()
@@ -107,7 +106,7 @@ final class Model {
     func move(_ id: String, to destination: UUID?, before anchor: String? = nil) {
         let old = layout
         guard authorized, layout.move(id, to: destination, before: anchor, in: placementItems()) else { return }
-        undo = (old, id)
+        undo = .move(old, id)
         if old.assignments[id] != layout.assignments[id] || old.pinned.contains(id) != layout.pinned.contains(id) {
             presentation.reset(id)
             resume([id])
@@ -115,12 +114,20 @@ final class Model {
         update()
     }
 
+    func removeInactiveIcon(_ id: String) {
+        if inactiveIcons.remove(id) { undo = .removal(id) }
+    }
+
     func undoMove() {
         guard let undo else { return }
         self.undo = nil
-        layout = undo.layout
-        presentation.reset(undo.id)
-        update()
+        switch undo {
+        case let .move(previous, id):
+            layout = previous
+            presentation.reset(id)
+            update()
+        case let .removal(id): inactiveIcons.restore(id)
+        }
     }
 
     func usesRules(_ item: BarItem) -> Bool { layout.assignments[item.id] == nil && !isPinned(item) }
@@ -135,7 +142,7 @@ final class Model {
     }
 
     func togglePin(_ item: BarItem) {
-        undo = (layout, item.id)
+        undo = .move(layout, item.id)
         // Preserve a previous manual assignment so unpinning restores it.
         layout.pinned.formSymmetricDifference([item.id])
         resume([item.id])
@@ -148,27 +155,15 @@ final class Model {
     func toggle(_ section: BarSection) {
         guard !paused, section.policy != .searchOnly else { return }
         let group = members(section)
-        presentation.toggle(section, members: group)
+        if Defaults[.exclusiveSection] {
+            presentation.selectExclusively(section)
+        } else {
+            presentation.toggle(section, members: group)
+        }
         updateExpansions()
         resume(group.map(\.id))
         scheduleExpiry()
         reconcile()
-    }
-
-    func finishExpansion(_ item: BarItem) {
-        guard let section = sections.first(where: { $0.id == item.sectionID }),
-              presentation.isTemporaryExpansion(section), items.contains(item) else { return }
-        presentation.finish(section)
-        updateExpansions()
-        reconcile()
-    }
-
-    private func updateExpansions() {
-        let groups = sections.filter { presentation.isTemporaryExpansion($0) }
-        guard !groups.isEmpty else { expansion.stop(); return }
-        expansion.update(items.filter { item in
-            item.manageable && groups.contains { $0.id == item.sectionID }
-        })
     }
 
     func reorderSection(_ id: UUID, before anchor: UUID?) {
