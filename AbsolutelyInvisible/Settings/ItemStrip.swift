@@ -135,7 +135,6 @@ struct ItemStrip: View {
     @Environment(\.luminareCornerRadii) private var radii
     @State private var frame: CGRect = .zero
     @GestureState private var dragging = false
-    @State private var placementID: String?
     var emptyLabel: Label<Text, Image>?
 
     private var insertion: Int? {
@@ -244,25 +243,14 @@ struct ItemStrip: View {
         let hint = item.isInactive ? settingsText("Not Running") : reason(item)
         let matches = item.matchesIcon(query)
         let label = icon(item)
-        let canOpen = !item.isInactive && !model.isSearchOnly(item)
+        let canReveal = !item.isInactive && !item.visible && item.manageable && model.authorized && !model.paused
         return Group {
-            if !canOpen, item.manageable {
-                Button { placementID = item.id } label: { label }
+            if canReveal {
+                Button { model.open(item, action: .reveal) } label: { label }
                     .buttonStyle(.luminareIcon)
-                    .popover(isPresented: Binding(
-                        get: { placementID == item.id }, set: { if !$0 { placementID = nil } }
-                    )) {
-                        ScrollView {
-                            VStack { placementActions(item) }
-                                .buttonStyle(.luminare)
-                                .padding(8)
-                        }
-                        .frame(width: 250, height: min(320, CGFloat(model.sections.count + 1) * 44))
-                    }
+                    .accessibilityHint(settingsText("Show in Menu Bar"))
             } else {
-                Button { model.open(item) } label: { label }
-                    .buttonStyle(.luminareIcon)
-                    .disabled(!canOpen)
+                label.accessibilityHint(hint)
             }
         }
         .frame(width: StripMetrics.cell, height: StripMetrics.cell)
@@ -270,39 +258,40 @@ struct ItemStrip: View {
         .opacity(item.isInactive ? 0.45 : 1)
         .opacity(matches ? 1 : 0.25)
         .accessibilityLabel(item.name)
-        .accessibilityHint(hint)
         .help("\(item.name) — \(hint)")
         .contextMenu {
-            if canOpen {
-                Button(settingsText("Open Menu")) { model.open(item) }
-                if item.manageable { Divider() }
-            }
-            if item.manageable { placementActions(item) }
+            if item.manageable { placementActions(item, nested: true) }
         }
         .accessibilityActions {
-            if item.manageable { placementActions(item) }
+            if item.manageable { placementActions(item, nested: false) }
         }
     }
 
-    @ViewBuilder private func placementActions(_ item: BarItem) -> some View {
-        if item.isInactive {
-            Button(settingsText("Remove from List")) {
-                placementID = nil
-                model.removeInactiveIcon(item.id)
-            }
-        }
+    @ViewBuilder private func placementActions(_ item: BarItem, nested: Bool) -> some View {
         if !model.usesRules(item) {
             Button(settingsText("Use Automatic Placement")) { model.automate(item) }
         }
         if sectionID != nil {
             Button(settingsText("Always Visible")) { model.move(item.id, to: nil) }
         }
-        ForEach(model.sections.filter { $0.id != sectionID }) { section in
-            Button(String(format: settingsText("Move to %@"), section.name)) {
-                model.move(item.id, to: section.id)
+        let destinations = model.sections.filter { $0.id != sectionID }
+        if !destinations.isEmpty {
+            if nested {
+                Menu(settingsText("Move to")) {
+                    ForEach(destinations) { section in
+                        Button(section.name) { model.move(item.id, to: section.id) }
+                    }
+                }
+            } else {
+                ForEach(destinations) { section in
+                    Button(String(format: settingsText("Move to %@"), section.name)) {
+                        model.move(item.id, to: section.id)
+                    }
+                }
             }
         }
-        if let index = items.firstIndex(where: { $0.id == item.id }) {
+        if items.count > 1, let index = items.firstIndex(where: { $0.id == item.id }) {
+            if nested { Divider() }
             if index > 0 {
                 Button(settingsText("Move Left")) {
                     model.move(item.id, to: sectionID, before: items[index - 1].id)
@@ -313,6 +302,10 @@ struct ItemStrip: View {
                     model.move(item.id, to: sectionID, before: items.dropFirst(index + 2).first?.id)
                 }
             }
+        }
+        if item.isInactive {
+            if nested { Divider() }
+            Button(settingsText("Remove from List")) { model.removeInactiveIcon(item.id) }
         }
     }
 }

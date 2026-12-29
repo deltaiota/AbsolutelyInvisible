@@ -35,7 +35,7 @@ extension Model {
         _ item: BarItem, action: MenuAction = .open, fromSearch: Bool = false, context: String? = nil,
         feedback: @escaping (MenuFeedback) -> Void = { _ in }
     ) {
-        guard !isSearchOnly(item) || (fromSearch && action != .pin) else { return }
+        guard !isSearchOnly(item) || action == .reveal || (fromSearch && action == .open) else { return }
         guard action == .open || (item.manageable && authorized && !paused) else {
             feedback(.failed(error ?? String(localized: "This item cannot be managed.")))
             return

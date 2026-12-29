@@ -281,12 +281,12 @@
         }
       }
     },
-    "Open Menu": {
+    "Move to": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开菜单"
+            "value": "移至"
           }
         }
       }
