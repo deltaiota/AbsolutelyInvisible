@@ -23,19 +23,17 @@ final class InactiveIcons {
     private(set) var revision = 0
     private(set) var installed: [String: InstalledIcon] = [:]
 
-    func update(_ snapshot: Snapshot, running: [String: NSRunningApplication], layout: Layout) {
-        // Seed once. Importing Control Center's history on every read would undo removals.
-        var ids = known ?? Set(snapshot.states.compactMap { $1 ? $0 : nil })
-            .union(snapshot.owned).union(layout.assignments.keys).union(layout.pinned)
-        for id in running.keys where !ids.contains(id) && (snapshot.states[id] == true || snapshot.owned.contains(id)) {
-            ids.insert(id)
+    func update(_ snapshot: Snapshot, observed: Set<String>, running: some Collection<String>) {
+        var ids = known ?? []
+        // A registration can outlive the process. Only a new live sighting may undo a removal.
+        for id in running where snapshot.registeredIcons.contains(id) || observed.contains(id) {
+            if !ids.contains(id) { ids.insert(id) }
         }
-        if let ownID = Bundle.main.bundleIdentifier, ids.contains(ownID) { ids.remove(ownID) }
         if ids != known {
             known = ids
             Defaults[.knownIcons] = ids
         }
-        let inactive = ids.subtracting(running.keys)
+        let inactive = ids.subtracting(running)
         if inactive != candidates {
             installed = installed.filter { inactive.contains($0.key) }
             candidates = inactive
@@ -88,7 +86,6 @@ final class InactiveIcons {
             if Task.isCancelled { break }
             guard let url = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: id).first(where: {
                 !$0.pathComponents.contains(".Trash") && !$0.pathComponents.contains(".Trashes") &&
-                    !InstalledIcon.isBundledService(id, at: $0) &&
                     FileManager.default.fileExists(atPath: $0.path) && Bundle(url: $0)?.bundleIdentifier == id
             }) else { continue }
             let name = FileManager.default.displayName(atPath: url.path)

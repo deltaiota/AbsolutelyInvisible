@@ -16,6 +16,7 @@ struct Snapshot: Sendable {
     var states: [String: Bool]
     var owned: Set<String>
     var released: Set<String> = []
+    var registeredIcons: Set<String> = []
 }
 
 /// All store access, including the termination barrier, runs on the same queue.
@@ -25,16 +26,12 @@ final class Visibility: @unchecked Sendable {
     private var store: SwitchStore?
 
     func read(recover: Bool) async throws -> Snapshot {
-        try await perform { store in
-            let state = try store.snapshot(recover: recover)
-            return Snapshot(states: state.states, owned: state.owned, released: state.released)
-        }
+        try await perform { try $0.snapshot(recover: recover) }
     }
 
     func apply(_ changes: [String: Bool], resuming: Set<String>) async throws -> Snapshot {
         try await perform { store in
-            let state = try store.apply(changes, resuming: resuming, installed: Self.isInstalledBuild)
-            return Snapshot(states: state.states, owned: state.owned, released: state.released)
+            try store.apply(changes, resuming: resuming, installed: Self.isInstalledBuild)
         }
     }
 

@@ -3,6 +3,12 @@ import Darwin
 import Foundation
 
 extension SwitchStore.Parsed {
+    func hasMenuItem(for id: String) -> Bool {
+        guard let index = positions[id], let entry = contents[index] as? [String: Any],
+              let locations = entry["menuItemLocations"] as? [[String: Any]] else { return false }
+        return locations.contains { ($0["bundle"] as? [String: String])?["_0"] == id }
+    }
+
     // Control Center may still associate a signed installation solely with an ad-hoc debug executable.
     mutating func attachLocation(_ id: String, installed: (String) -> Bool) -> Bool? {
         guard let index = positions[id], var entry = contents[index] as? [String: Any],

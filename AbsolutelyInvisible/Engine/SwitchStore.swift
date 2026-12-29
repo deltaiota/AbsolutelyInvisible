@@ -15,12 +15,6 @@ final class SwitchStore: @unchecked Sendable {
         case corruptJournal
     }
 
-    struct State: Sendable {
-        var states: [String: Bool]
-        var owned: Set<String>
-        var released: Set<String>
-    }
-
     private struct Override: Codable, Equatable {
         let bundleID: String
         let original: Bool
@@ -103,7 +97,7 @@ final class SwitchStore: @unchecked Sendable {
     }
 
     deinit { _ = Darwin.close(lockDescriptor) }
-    func snapshot(recover: Bool) throws -> State {
+    func snapshot(recover: Bool) throws -> Snapshot {
         if recover {
             do {
                 return try snapshotPass(recover: true)
@@ -116,7 +110,7 @@ final class SwitchStore: @unchecked Sendable {
 
     @discardableResult
     func apply(_ changes: [String: Bool], resuming: Set<String> = [],
-               installed: (String) -> Bool = { _ in false }) throws -> State {
+               installed: (String) -> Bool = { _ in false }) throws -> Snapshot {
         guard !changes.keys.contains(where: Self.isApple) else { throw StoreError.forbiddenIdentifier }
 
         let originalData = try readValue()
@@ -172,7 +166,7 @@ final class SwitchStore: @unchecked Sendable {
         }
     }
 
-    private func snapshotPass(recover: Bool) throws -> State {
+    private func snapshotPass(recover: Bool) throws -> Snapshot {
         let originalData = try readValue()
         var parsed = try parse(originalData)
         let storedJournal = try loadJournal()
@@ -304,9 +298,16 @@ extension SwitchStore {
         parsed.values[bundleID] = value
     }
 
-    private func state(parsed: Parsed, journal: Journal) -> State {
+    private func state(parsed: Parsed, journal: Journal) -> Snapshot {
         let states = parsed.values.filter { !Self.isApple($0.key) }
-        return State(states: states, owned: journal.owned, released: Set(journal.released))
+        let owned = journal.owned
+        var registered = Set<String>()
+        for (id, allowed) in states where allowed || owned.contains(id) {
+            if parsed.hasMenuItem(for: id) { registered.insert(id) }
+        }
+        // Locations attached for a signed replacement are ours, not evidence from macOS.
+        for item in journal.overrides where item.addedLocation == true { registered.remove(item.bundleID) }
+        return Snapshot(states: states, owned: owned, released: Set(journal.released), registeredIcons: registered)
     }
 
     private func validate(_ journal: Journal) throws {

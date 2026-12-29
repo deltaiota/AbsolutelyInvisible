@@ -2,6 +2,25 @@ import Foundation
 import XCTest
 
 extension StoreTests {
+    func testOnlyDirectMenuItemRegistrationsSurviveManagedHiding() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func bundle(_ id: String) -> [String: [String: String]] { ["bundle": ["_0": id]] }
+        let entries: [Any] = [
+            bundle("chat"), ["isAllowed": true, "menuItemLocations": [bundle("chat")]],
+            bundle("disabled"), ["isAllowed": false, "menuItemLocations": [bundle("disabled")]],
+            bundle("other"), ["isAllowed": true, "menuItemLocations": [bundle("helper")]],
+            bundle("switch"), ["isAllowed": true, "location": bundle("switch")]
+        ]
+        let preferences = MemoryPreferences([:])
+        let data = try PropertyListSerialization.data(fromPropertyList: entries, format: .binary, options: 0)
+        try preferences.replace(preferences.read(), with: data)
+        let store = try makeStore(directory: directory, preferences: preferences)
+        XCTAssertEqual(try store.snapshot(recover: false).registeredIcons, ["chat"])
+        XCTAssertEqual(try store.apply(["chat": false]).registeredIcons, ["chat"])
+        XCTAssertEqual(try store.snapshot(recover: false).registeredIcons, ["chat"])
+    }
+
     func testSignedReplacementLocationSurvivesInterruptedWriteAndRestores() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -20,7 +39,7 @@ extension StoreTests {
         XCTAssertEqual(try locations(), [old] as NSArray)
         try store.restore()
         try store.apply(["tool": false], installed: { $0 == "tool" })
-        try store.apply(["tool": true])
+        XCTAssertTrue(try store.apply(["tool": true]).registeredIcons.isEmpty)
         XCTAssertEqual(try locations(), [old, owner] as NSArray)
         XCTAssertEqual(try store.snapshot(recover: false).states["tool"], true)
         try store.apply(["tool": false])
@@ -338,54 +357,5 @@ final class StoreTests: XCTestCase {
             read: { preferences.read() },
             replace: { expected, replacement in try preferences.replace(expected, with: replacement) }
         )
-    }
-}
-
-private final class MemoryPreferences: @unchecked Sendable {
-    enum Fault {
-        case beforeWrite
-        case afterWrite
-    }
-
-    private let lock = NSLock()
-    private var data: Data
-    var fault: Fault?
-
-    init(_ values: [String: Bool]) {
-        self.data = Self.encode(values)
-    }
-
-    func read() -> Data {
-        lock.lock()
-        defer { lock.unlock() }
-        return data
-    }
-
-    func set(_ values: [String: Bool]) {
-        lock.lock()
-        data = Self.encode(values)
-        lock.unlock()
-    }
-
-    func replace(_ expected: Data, with replacement: Data) throws {
-        lock.lock()
-        defer { lock.unlock() }
-        guard data == expected else { throw SwitchStore.StoreError.concurrentChange }
-        if fault == .beforeWrite { throw SwitchStore.StoreError.concurrentChange }
-        data = replacement
-        if fault == .afterWrite { throw SwitchStore.StoreError.concurrentChange }
-    }
-
-    private static func encode(_ values: [String: Bool]) -> Data {
-        var contents: [Any] = []
-        for (identifier, value) in values.sorted(by: { $0.key < $1.key }) {
-            contents.append(["bundle": ["_0": identifier]])
-            contents.append(["isAllowed": value])
-        }
-        do {
-            return try PropertyListSerialization.data(fromPropertyList: contents, format: .binary, options: 0)
-        } catch {
-            preconditionFailure("Invalid preference fixture: \(error)")
-        }
     }
 }

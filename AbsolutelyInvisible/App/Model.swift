@@ -269,14 +269,16 @@ extension Model {
             }
         }
         applications = running
-        if authorized { inactiveIcons.update(snapshot, running: running, layout: layout) }
         if inspectorCount > 0, AXIsProcessTrusted() {
-            access.discover(running.filter { snapshot.states[$0.key] == nil })
+            access.discover(running.filter {
+                snapshot.states[$0.key] != false && !snapshot.registeredIcons.contains($0.key)
+            })
         }
     }
 
     private func rebuild() {
         updateLaunches()
+        if authorized { inactiveIcons.update(snapshot, observed: access.cachedIDs, running: applications.keys) }
         var updated: [BarItem] = []
         for (id, app) in applications {
             let managed = snapshot.owned.contains(id) || snapshot.states[id] == true
