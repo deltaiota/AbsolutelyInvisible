@@ -204,7 +204,7 @@ final class SearchPanel: NSPanel {
     private static let width: CGFloat = 480
     private static let blurRadius: CGFloat = 5
     // Keep the glass blur inside the backing surface without changing the visible anchor.
-    static let bleed = blurRadius * 3
+    static let bleed: CGFloat = 36
     fileprivate var searchFrame: NSRect { frame.insetBy(dx: Self.bleed, dy: Self.bleed) }
 
     init(controller: SearchController, index: SearchIndex) {

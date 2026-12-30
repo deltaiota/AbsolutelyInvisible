@@ -36,6 +36,15 @@ struct SearchView: View {
         .padding(.bottom, SearchPanel.inset)
         .glassEffect(.regular, in: shape)
         .clipShape(shape)
+        .background {
+            shape.fill(.black.opacity(0.3))
+                .blur(radius: 10)
+                .offset(y: 6)
+                .overlay { shape.fill(.black).blendMode(.destinationOut) }
+                .padding(SearchPanel.bleed)
+                .compositingGroup()
+                .padding(-SearchPanel.bleed)
+        }
         .blur(radius: session.blurRadius)
         .padding(SearchPanel.bleed)
         .onChange(of: session.model.items) { session.refresh() }
