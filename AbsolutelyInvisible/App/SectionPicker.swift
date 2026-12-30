@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Defaults
+import Luminare
 import SwiftUI
 
 @MainActor
@@ -169,25 +170,6 @@ private final class PickerSelection {
     var page = 0
 }
 
-struct MenuSelectionHighlight: View {
-    var cornerRadius: CGFloat = 9
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    private var fill: Color {
-        if reduceTransparency { return Color(nsColor: .unemphasizedSelectedContentBackgroundColor) }
-        let opacity = scheme == .dark ? 0.13 : 0.08
-        return Color.primary.opacity(contrast == .increased ? 0.22 : opacity)
-    }
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(fill)
-            .transition(.opacity)
-    }
-}
-
 private struct PickerStrip: View {
     typealias Metrics = SectionPickerLayout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -236,7 +218,7 @@ private struct PickerStrip: View {
         }
         .background(alignment: .leading) {
             if let hit {
-                MenuSelectionHighlight(cornerRadius: Metrics.height / 2)
+                LuminareSelectionHighlight(cornerRadius: Metrics.height / 2)
                     .frame(width: Metrics.cell + geometry.extra[hit.index], height: Metrics.height)
                     .offset(x: CGFloat(hit.index - indices.lowerBound) * Metrics.cell)
             }

@@ -32,10 +32,6 @@ struct SectionEditor: View {
                             )
                             .focused($focused, equals: index)
                             .id(index)
-                            .luminareRoundingBehavior(
-                                top: index == keywords.startIndex,
-                                bottom: index == keywords.index(before: keywords.endIndex)
-                            )
                         }
                     }
                 }

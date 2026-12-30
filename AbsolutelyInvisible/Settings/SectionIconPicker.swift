@@ -35,12 +35,10 @@ struct SectionIconPicker: View {
                     } label: {
                         Image(systemName: symbol)
                             .font(.system(size: 15))
-                            .foregroundStyle(section.symbol == symbol ? Color.accentColor : .primary)
                             .frame(width: 32, height: 32)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.luminareIcon)
-                    .accessibilityAddTraits(section.symbol == symbol ? .isSelected : [])
+                    .buttonStyle(.luminareIcon(isSelected: section.symbol == symbol))
                 }
             }
             .frame(width: 212)

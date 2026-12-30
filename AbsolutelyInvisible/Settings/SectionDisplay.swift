@@ -25,13 +25,11 @@ extension SettingsView {
         compactPicker(settingsText("Display"), selection: mode, items: [.always, .onDemand, nil, .searchOnly]) {
             $0.map(policyTitle) ?? settingsText("Smart")
         }
-        .luminareRoundingBehavior(top: true, bottom: !smart)
         if smart {
             compactPicker(
                 settingsText("Condition"), selection: policy,
                 items: DisplayPolicy.conditions, label: policyTitle
             )
-            .luminareRoundingBehavior(bottom: !timed)
         }
         if section.policy == .foreground || section.policy == .running {
             TriggerApps(model: model, section: section)
@@ -42,7 +40,6 @@ extension SettingsView {
                 title, selection: durationBinding(for: section),
                 items: durationChoices(for: section), label: durationTitle
             )
-            .luminareRoundingBehavior(bottom: true)
         }
     }
 

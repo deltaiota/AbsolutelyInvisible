@@ -20,7 +20,6 @@ private struct LoginItemSettings: View {
                     failed = enabled != requested
                 }
             ))
-            .luminareRoundingBehavior(top: true, bottom: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             enabled = LaunchAtLogin.isEnabled
@@ -67,7 +66,6 @@ struct GeneralSettings: View {
                 LuminareToggle(settingsText("Global Search Shortcut"), isOn: Binding(
                     get: { model.shortcutEnabled }, set: { model.shortcutEnabled = $0 }
                 ))
-                .luminareRoundingBehavior(top: true)
                 HStack {
                     Text(settingsText("Shortcut"))
                     Spacer()
